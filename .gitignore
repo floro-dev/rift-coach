@@ -1,6 +1,9 @@
 # Abhängigkeiten (werden mit "npm install" bzw. "Rift Coach starten.bat" neu geladen)
 node_modules/
 
+# fertige Builds (kommen als Release auf GitHub, nicht ins Repository)
+dist/
+
 # Logs, Screenshots, Test-Ausgaben
 *.log
 npm-debug.log*
@@ -23,3 +26,4 @@ desktop.ini
 
 # Bilder für das README
 !docs/images/*.png
+!build/icon.png

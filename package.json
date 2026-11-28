@@ -1,16 +1,61 @@
 {
   "name": "rift-coach",
   "version": "0.12.0",
-  "description": "Champ-Select-Analyse für League of Legends: Picks, Bans, Runen, Spielplan, Spieler-Analyse und Rückblick aus aktuellen Statistiken",
+  "description": "Champ select companion for League of Legends: picks, bans, runes, game plan, player analysis and post-game recap",
   "main": "src/main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
     "start:mock": "electron . --mock",
     "mock": "node mock/mock-lcu.js",
-    "test": "node test/run-tests.js"
+    "test": "node test/run-tests.js",
+    "dist": "electron-builder --win",
+    "icon": "electron build/make-icon.js"
   },
   "devDependencies": {
-    "electron": "^45.2.3"
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "floro-dev",
+  "homepage": "https://github.com/floro-dev/rift-coach",
+  "build": {
+    "appId": "dev.floro.riftcoach",
+    "productName": "Rift Coach",
+    "files": [
+      "src/**",
+      "renderer/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Rift Coach",
+      "artifactName": "Rift-Coach-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Rift-Coach-${version}-portable.exe"
+    }
   }
 }

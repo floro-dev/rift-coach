@@ -17,6 +17,9 @@ const { runeAdvice, proAdvice } = require('./runes');
 const { analyzeMatchup, matchupSummary } = require('./matchup');
 
 const MOCK = process.argv.includes('--mock') || process.env.COACH_MOCK === '1';
+// Datenordner fest auf "rift-coach": Die installierte Version heißt "Rift Coach" und würde sonst
+// einen neuen, leeren Ordner anlegen (Einstellungen und Cache wären weg).
+app.setPath('userData', path.join(app.getPath('appData'), 'rift-coach'));
 const POLL_MS = 750;
 const PATCH_CHECK_MS = 30 * 60 * 1000;
 // Ein neuer Patch gilt als "zu neu", solange er weniger als ein Viertel der Spiele des Vorpatches hat.
@@ -72,7 +75,8 @@ function createWindow() {
     minWidth: 1040,
     minHeight: 660,
     title: 'Rift Coach',
-    backgroundColor: '#0b0d12',
+    backgroundColor: '#141117',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     alwaysOnTop: config.get().alwaysOnTop,
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
