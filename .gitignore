@@ -1,0 +1,25 @@
+# Abhängigkeiten (werden mit "npm install" bzw. "Rift Coach starten.bat" neu geladen)
+node_modules/
+
+# Logs, Screenshots, Test-Ausgaben
+*.log
+npm-debug.log*
+caps*/
+*.png
+
+# Sicherungen und Archive
+*.zip
+Backup*/
+
+# System- und Editor-Dateien
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Lokale Claude-Einstellungen
+.claude/settings.local.json
+
+# Bilder für das README
+!docs/images/*.png

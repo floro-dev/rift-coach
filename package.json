@@ -1,0 +1,16 @@
+{
+  "name": "rift-coach",
+  "version": "0.12.0",
+  "description": "Champ-Select-Analyse für League of Legends: Picks, Bans, Runen, Spielplan, Spieler-Analyse und Rückblick aus aktuellen Statistiken",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:mock": "electron . --mock",
+    "mock": "node mock/mock-lcu.js",
+    "test": "node test/run-tests.js"
+  },
+  "devDependencies": {
+    "electron": "^45.2.3"
+  }
+}

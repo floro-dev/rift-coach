@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com https://raw.communitydragon.org">
+  <title>Rift Coach</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><i></i><i></i></div>
+
+  <header class="bar">
+    <div class="brand"><span class="mark"></span>Rift Coach</div>
+    <div class="status" id="status"><i class="dot"></i><span id="status-text">Starting …</span></div>
+
+    <nav class="seg" id="roles" aria-label="Role">
+      <span class="thumb"></span>
+      <button class="press" data-role="all" title="All champions, every role">All</button>
+      <button class="press" data-role="auto" title="Role from champ select">Auto</button>
+      <button class="press" data-role="top">Top</button>
+      <button class="press" data-role="jungle">Jungle</button>
+      <button class="press" data-role="middle">Mid</button>
+      <button class="press" data-role="bottom">Bot</button>
+      <button class="press" data-role="utility">Support</button>
+    </nav>
+
+    <div class="tier-pick" id="filter-pick">
+      <button class="tier-btn press" id="filter-btn" title="Rank and region for all statistics">
+        <span id="tier-label">Diamond II+</span><span class="rg" id="region-label">World</span>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="menu filter-menu" role="menu">
+        <div class="fm-col"><div class="fm-h">Rank</div><div id="tier-menu" class="fm-grid"></div></div>
+        <div class="fm-col"><div class="fm-h">Region</div><div id="region-menu" class="fm-grid fm-regions"></div></div>
+      </div>
+    </div>
+
+    <div class="search" id="search-box">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <input id="search" type="text" placeholder="Champion or Name#Tag" spellcheck="false" autocomplete="off">
+      <div class="results" id="search-results"></div>
+    </div>
+
+    <span class="spacer"></span>
+
+    <button class="data-badge press" id="data-badge" title="Refresh data now">
+      <span id="data-text">Loading data</span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 8a5.6 5.6 0 1 1-1.64-3.96M13.6 2.4v2.8h-2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="icon-btn press" id="btn-pin" title="Keep window on top" aria-label="Keep window on top">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 2.2 13.8 6.4 11.5 7.3 9.4 9.4 9.9 12.4 8.8 13.5 2.5 7.2 3.6 6.1 6.6 6.6 8.7 4.5Z M5.4 10.6 2.3 13.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    </button>
+    <button class="icon-btn press" id="btn-edit" title="Edit layout" aria-label="Edit layout">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="9" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+    <button class="icon-btn press" id="btn-settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h6M11 4.5h3M2 11.5h3M8 11.5h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="9.5" cy="4.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6.5" cy="11.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    </button>
+  </header>
+
+  <div id="warnings" class="warnings"></div>
+
+  <main>
+    <!-- Startseite -->
+    <section id="view-idle" class="view idle">
+      <div class="idle-head">
+        <div>
+          <h1 id="meta-title">Tier list</h1>
+          <p class="lead" id="meta-sub"></p>
+        </div>
+        <p class="idle-hint">Picks, bans, runes and your game plan open here when champ select starts.</p>
+      </div>
+      <div id="podium" class="podium"></div>
+      <div id="last-game"></div>
+      <div class="panel">
+        <div id="meta-table"></div>
+      </div>
+    </section>
+
+    <!-- Champion-Seite -->
+    <section id="view-champ" class="view champ hidden">
+      <div class="cp-main">
+        <div class="cp-bar">
+          <button class="back press" id="cp-back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+          <nav class="seg" id="cp-lanes"><span class="thumb"></span></nav>
+        </div>
+        <div id="cp-hero" class="cp-hero"></div>
+        <div class="cp-grid">
+          <div class="cp-col zone" data-zone="cp-1">
+            <div class="widget" data-widget="cp-build" data-name="Build order"><div class="panel" id="cp-build"></div></div>
+            <div class="widget" data-widget="cp-skills" data-name="Abilities"><div class="panel" id="cp-skills"></div></div>
+          </div>
+          <div class="cp-col zone" data-zone="cp-2">
+            <div class="widget" data-widget="cp-tips" data-name="Advanced tips"><div class="panel" id="cp-tips"></div></div>
+            <div class="widget" data-widget="cp-counters" data-name="Matchups"><div class="panel" id="cp-counters"></div></div>
+          </div>
+        </div>
+      </div>
+      <aside class="cp-side zone" data-zone="cp-3">
+        <div class="widget" data-widget="cp-runes" data-name="Runes & build"><div class="panel rune-host" id="cp-runes"></div></div>
+      </aside>
+    </section>
+
+    <!-- Spielerprofil (Suche) -->
+    <section id="view-player" class="view overlay-view hidden">
+      <div class="ov-bar"><button class="back press" data-back><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button></div>
+      <div id="pp"></div>
+    </section>
+
+    <!-- Rückblick nach dem Spiel -->
+    <section id="view-recap" class="view overlay-view hidden">
+      <div class="ov-bar"><button class="back press" data-back><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button></div>
+      <div id="rc"></div>
+    </section>
+
+    <!-- Champ Select -->
+    <section id="view-select" class="view select hidden">
+      <aside class="col draft zone" data-zone="sel-1">
+        <div class="widget" data-widget="team" data-name="Your team"><div class="panel">
+          <div class="panel-head"><h2>Your team</h2></div>
+          <div id="allies" class="slots"></div>
+          <div id="needs" class="needs"></div>
+        </div></div>
+        <div class="widget" data-widget="enemies" data-name="Enemies"><div class="panel">
+          <div class="panel-head"><h2>Enemies</h2></div>
+          <div id="enemies" class="slots"></div>
+          <div id="enemy-damage"></div>
+        </div></div>
+        <div class="widget" data-widget="bans" data-name="Banned"><div class="panel hidden" id="bans-panel">
+          <div class="panel-head"><h2>Banned</h2></div>
+          <div id="ban-icons" class="ban-icons"></div>
+        </div></div>
+      </aside>
+
+      <div class="col center zone" data-zone="sel-2">
+        <div class="widget wide" data-widget="main" data-name="Picks, bans & game plan">
+        <div class="phase" id="phase">
+          <div>
+            <div class="phase-title" id="phase-title">Champ Select</div>
+            <div class="muted small" id="phase-sub"></div>
+          </div>
+          <div class="timer" id="timer"><svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="ring" id="timer-ring" cx="18" cy="18" r="16"/></svg><span id="timer-text"></span></div>
+        </div>
+
+        <div id="pro-banner"></div>
+
+        <nav class="seg tabs" id="tabs">
+          <span class="thumb"></span>
+          <button class="press" data-tab="picks">Picks</button>
+          <button class="press" data-tab="bans">Bans</button>
+          <button class="press" data-tab="plan">Game plan</button>
+          <button class="press" data-tab="players">Players</button>
+        </nav>
+
+        <div class="panes">
+          <div class="pane" data-pane="picks">
+            <div id="mine"></div>
+            <div id="pick-list" class="list"></div>
+            <p class="footnote" id="pick-note"></p>
+          </div>
+          <div class="pane" data-pane="bans">
+            <div id="ban-list" class="list"></div>
+            <p class="footnote" id="ban-note"></p>
+          </div>
+          <div class="pane" data-pane="plan">
+            <div id="plan"></div>
+          </div>
+          <div class="pane" data-pane="players">
+            <div id="players"></div>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <aside class="col runes zone" data-zone="sel-3">
+        <div class="widget" data-widget="runes" data-name="Runes & build"><div class="panel rune-host" id="rune-panel"></div></div>
+      </aside>
+    </section>
+  </main>
+
+  <dialog id="settings">
+    <form id="settings-form" method="dialog">
+      <h2>Settings</h2>
+      <label>League folder
+        <input type="text" name="leaguePath" spellcheck="false">
+        <small>Only needed if League is not installed in C:\Riot Games\League of Legends. Otherwise the client is found automatically.</small>
+      </label>
+      <label class="switch"><input type="checkbox" name="alwaysOnTop"><span class="sw"></span><span>Keep window on top<small>Rift Coach stays above other windows. Also the pin button at the top.</small></span></label>
+      <label class="switch"><input type="checkbox" name="useMastery"><span class="sw"></span><span>Factor in my champion mastery</span></label>
+      <small class="setting-note">Adds at most +1.5 to a pick's score, and only when the pick fits the draft. It shrinks for weak picks and is gone below −2, so a heavily played champion never becomes a troll pick.</small>
+      <label class="switch"><input type="checkbox" name="useOpgg"><span class="sw"></span><span>Use op.gg for peak ranks<small>All-time peak, real win/loss record and worldwide player search. Reads op.gg's public profile pages, which op.gg does not officially offer as an interface.</small></span></label>
+      <p class="muted small">Rift Coach reads from the League client. It only writes when you press Import (a rune page named "Rift Coach", and your summoner spells in champ select). It never picks or bans. In game it only checks whether the loading screen is over; no other live game data is read.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost press" id="btn-cancel">Cancel</button>
+        <button type="submit" class="btn press">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="edit-bar" id="edit-bar">
+    <span class="eb-dot"></span><span>Editing layout · drag a widget by its handle, hide what you don't need</span>
+    <button class="mini-btn press" id="edit-reset">Reset</button>
+    <button class="btn press" id="edit-done">Done</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

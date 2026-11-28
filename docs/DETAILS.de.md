@@ -1,0 +1,219 @@
+# Rift Coach – technische Details
+
+Champ-Select-Analyse für League of Legends (Windows): Pick- und Ban-Empfehlungen, Spielplan, Runen
+und Builds aus aktuellen Statistiken. Der Rang-Filter ist einstellbar (Standard: **Diamant II+**).
+Kostenlos, ohne Konto, ohne API-Key.
+Die Oberfläche ist auf Englisch (Champion-, Item- und Runennamen sowie Riots Tipps ebenfalls in Englisch).
+
+Die App liest aus dem Client. Sie schreibt nur, wenn du **Import** drückst (eine Runenseite "Rift Coach" und in der
+Champ Select deine Beschwörerzauber). Picks und Bans setzt sie nie. Im Spiel prüft sie nur, ob der Ladebildschirm
+vorbei ist; sonst liest sie keine Live-Daten aus dem Spiel.
+
+## Start
+
+Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den GitHub-Releases). Danach League starten. Die App verbindet sich von selbst.
+
+## Was die App zeigt
+
+- **Picks:** die besten Champions für deine Rolle in genau diesem Draft, mit Gesamtscore und vier
+  getrennten Teilwerten. Karte anklicken zeigt jedes einzelne Matchup mit Winrate und Spielzahl.
+- **Bans:** Champions, die wahrscheinlich kommen und dann schaden. Mit einem Hover zählen die echten
+  Matchup-Daten deines Champions.
+- **Spielplan:** dein Champion gegen deinen Lane-Gegner. Wer gewinnt die frühe Phase, die Mitte, das
+  späte Spiel? Warum (Reichweite, Mobilität, Kontrolle, Robustheit, Skalierung)? Und wie spielst du
+  deshalb Früh, Mitte und Spät? Dazu jede Lane mit "früh stark / früh schwach", für Jungler mit Gank-Zielen.
+- **Runen & Build:** für den Champion, den du gerade ausgewählt hast, aus drei Quellen:
+  - **Statistik** – gewählter Rang: meistgespielte Runen und die mit der höchsten Winrate, dazu Start-Items,
+    Kern-Build und Optionen für Item 4–6 mit Winrate und Spielzahl.
+  - **One-Tricks** – nur Spieler, die hauptsächlich diesen Champion spielen (lolalytics "1trick").
+  - **Pros** – die letzten Solo-Queue-Spiele von Profispielern (pros.lol): häufigste Runenseiten,
+    beliebteste Items und jedes Spiel mit Spieler, Team, KDA, Gegner, Runen, Zaubern und Items.
+- **Im Spiel:** Spielplan, Runen und Build aus der letzten Champ Select bleiben sichtbar, auch nach einem
+  Neustart der App. Im **Ladebildschirm** springt die App auf den Tab **Players**, sobald das Spiel läuft, zurück
+  auf den **Game plan**. Der Players-Tab bleibt jederzeit anklickbar.
+- **Players (Spieler-Analyse):** alle Spieler im Match, auch du: aktueller Rang mit Winrate, Peak-Rang,
+  heutige Bilanz, Winrate der letzten Spiele, Mains, One-Trick / Main / First time auf dem aktuellen Champion,
+  Serien. In Ranked ist die Champ Select anonym: Gegner erscheinen erst ab dem Ladebildschirm.
+  Karte anklicken öffnet das ganze Profil.
+- **Pro-Erkennung:** Ist ein Profi oder Semi-Profi im Spiel (lolpros.gg, vor allem EU-Server), erscheint oben
+  ein Hinweis mit Name, Team, Position, Rang und Link. Gezählt wird nur ein exakter Treffer der Riot-ID.
+- **Spielersuche:** oben in der Suche `Name#Tag` eingeben. Profil mit Solo/Duo-, Flex- und Peak-Rang,
+  Winrate, KDA, CS/min und heutiger Bilanz, beste Champions, Rollen, höchste Mastery und die letzten Spiele.
+  Ein Filter wählt die Queue (Solo/Duo, Flex, Normals, ARAM, Arena, Alle); alle Werte beziehen sich darauf,
+  Standard ist Ranked Solo/Duo. Remakes zählen nie. Funktioniert für Spieler auf deinem Server (Daten aus dem Client).
+- **Peak-Rang und Bilanz:** Der Client kennt nur diese und die letzte Saison und verbirgt bei fremden Spielern die
+  Niederlagen (sonst stünde dort 100 %; jetzt steht dort "losses hidden"). Für Profis kommt der Peak aller Saisons von
+  lolpros.gg. Optional (Einstellung "Use op.gg for peak ranks", standardmäßig aus) ergänzt op.gg für alle Spieler den
+  höchsten Rang aller Saisons und die echte Bilanz. Der höhere Peak gewinnt.
+- **Weltweite Spielersuche** (braucht die op.gg-Einstellung): Nicht auf deinem Server gefunden oder Tag nennt einen anderen Server (z. B. `#KR1`):
+  Die App zeigt Rang, Bilanz, All-time peak und alle Saisons von op.gg, Server wählbar. Match-Verlauf und
+  Champion-Werte gibt es nur für deinen Server (der Client liefert nur die eigene Region).
+- **Region:** zusammen mit dem Rang im Filter-Knopf oben wählbar (World = alle Server, oder EUW, EUNE, NA, KR, BR, LAN, LAS, OCE, TR, RU, JP, VN,
+  SG, TW). Gilt wie der Rang für alle Statistiken: Tier-Liste, Picks, Bans, Runen, Builds, Spielplan, Champion-Seite.
+  Kleine Regionen haben deutlich weniger Spiele: Die Datenlage an jeder Empfehlung zeigt das.
+- **Immer im Vordergrund:** Pin-Knopf oben rechts oder Schalter in den Einstellungen, wirkt sofort.
+- **Rückblick nach dem Spiel:** öffnet sich nach jedem Spiel von selbst (auch später über die Startseite oder ein
+  Spiel im Profil): Sieg/Niederlage, Goldvorsprung als Verlauf (größter Vorsprung, größter Rückstand, Comeback,
+  verspielter Vorsprung), Teamwerte und für alle zehn Spieler KDA, Kill-Beteiligung, CS/min, Gold, Schaden
+  (Anteil am Team), Vision und Items. Dazu der Vergleich mit dem direkten Gegner: Gold und CS bei 10 und 15 Minuten,
+  Gold und Schaden am Ende. Direkt nach dem Spiel kommen die Werte vom End-of-Game-Bildschirm, der Goldverlauf
+  folgt automatisch, sobald der Client das Match bereitstellt.
+- **Import:** im Runen-Bereich übernimmt **Import runes & spells** die gewählte Runenseite in den Client
+  (eine eigene Seite "Rift Coach" wird ersetzt, bei vollem Seiten-Inventar die aktuelle bearbeitbare Seite) und
+  setzt in der Champ Select die empfohlenen Beschwörerzauber. Zauber, die du schon hast, bleiben auf ihrer Taste
+  (Flash auf F bleibt auf F). Die empfohlenen Zauber stehen mit Winrate unter den Runen.
+- **Runen:** dargestellt wie im Client mit Original-Icons, Winrate, Pickrate und Spielzahl. Bis zu drei Varianten.
+- **Draft:** beide Teams mit Positionen, was deinem Team fehlt, Schadensverteilung der Gegner.
+- **Startseite:** Oben die Top 3 der aktuellen Sortierung als Ladebildschirm-Karten (S+ mit Goldrahmen). Beim Start immer **All**: alle Champions, jeder auf seiner Hauptrolle. Sonst Tier-Liste der gewählten Rolle im aktuellen Patch mit Rating (S+, S, S-, A+ … D-, von lolalytics für den
+  gewählten Rang), Winrate, Pick-, Banrate, Spielen und Trend zum Vorpatch. Sortierbar per Klick auf die
+  Spaltenköpfe (Tier, Win rate, Pick, Ban, Games; nochmal klicken dreht die Reihenfolge). S+ leuchtet golden,
+  S rosé, S- violett, A blau. Darüber das letzte eigene Spiel mit Link zum Rückblick.
+- **Champion-Seite:** Jedes Champion-Porträt in der App ist anklickbar, oben gibt es eine Suche. Die Seite zeigt
+  für jede Lane des Champions (gewählter Rang, aktueller Patch):
+  - Winrate, Pickrate, Banrate, Spiele, Platz auf der Lane und den Winrate-Verlauf der letzten Wochen als Graph
+  - Build-Reihenfolge: Start-Items, frühe Käufe bis Minute 10, 1./2./3. Item mit Alternativen und
+    typischer Minute, Schuhe. Beim ersten Item steht, welche Einzelteile du zuerst baust (aus Riots Rezepten).
+  - Fähigkeiten: Priorität und die häufigste Skill-Reihenfolge Level 1–18, Beschwörerzauber
+  - Tipps & Tricks: Riots eigene Tipps (als und gegen den Champion) und Tipps aus den Zahlen
+    (stark früh oder spät, Schadensart)
+  - Matchups: stark und schwach gegen, bereinigt (Δ2), ab 300 Spielen
+  - Runen & Build mit allen drei Quellen (Statistik, One-Tricks, Pros)
+  - Build-Reihenfolge einklappbar: eingeklappt nur die Hauptwahl als Icon, aufgeklappt Alternativen und Einzelteile
+  - Fortgeschrittene Tipps aus den Zahlen statt Grundlagen: Schneeball-Abhängigkeit (Winrate mit/ohne First Blood),
+    unterschätzte Schlüsselrunen, Items, Zauber und Skill-Reihenfolgen (nur bei signifikantem Unterschied),
+    frühe Käufe, die mit Siegen einhergehen. Riots Grundlagen-Tipps sind eingeklappt.
+- **Layout anpassen:** Button mit den vier Kacheln oben rechts. Widgets am Griff ziehen (auch in andere Spalten),
+  ausblenden oder mit "Reset" zurücksetzen. Die Anordnung wird gespeichert.
+
+Die Rolle kommt aus der Champ Select. Oben lässt sie sich jederzeit von Hand festlegen.
+Daneben stellst du den **Rang** ein: ab einem Rang (Gold+, Platin+, Smaragd+, Diamant+, Diamant II+,
+Master+, Grandmaster+, Challenger, Alle) oder genau ein Rang (Eisen bis Grandmaster). Alle Statistiken,
+Empfehlungen und der Spielplan richten sich danach. Höhere Ränge haben weniger Spiele: Die Datenlage
+an jeder Empfehlung zeigt, wie belastbar die Zahlen sind.
+
+## Wie der Score entsteht
+
+Persönliche Daten fließen nur über die Mastery ein (in den Einstellungen abschaltbar). Der Score ist die Summe aus vier Teilen (plus optional Mastery),
+gemessen in Winrate-Punkten:
+
+| Teil | Bedeutung | Quelle |
+|---|---|---|
+| **Counter** | Wie gut ist der Champion gegen jeden gewählten Gegner? | Matchup-Winrates, bereinigt (Δ2) |
+| **Synergie** | Wie gut passt er zu jedem Verbündeten? | Winrates im selben Team, bereinigt (Δ2) |
+| **Meta** | Wie stark ist er im Patch auf dieser Lane? | Lane-Winrate minus Durchschnitt, Gewicht 0,6 |
+| **Balance** | Schließt er eine Lücke (Schadensart, Frontline, Kontrolle)? | Regeln auf Riots Champion-Einstufung |
+| **Mastery** (optional) | Deine Erfahrung mit dem Champion | Mastery-Punkte aus dem Client: höchstens +1,5, unter 20k Punkten 0. Voll nur bei Draft-Score ≥ 0, darunter weniger, ab −2 gar nicht. So wird ein viel gespielter, aber unpassender Champion nie zum Vorschlag. |
+
+Δ2 ist bei lolalytics der Effekt eines Matchups oder einer Paarung, bereinigt um die allgemeine Stärke
+beider Champions. Deshalb zählt die allgemeine Stärke nur einmal (in Meta), und Counter und Synergie
+messen wirklich die konkrete Draft-Situation.
+
+**Zuverlässigkeit.** Jeder statistische Wert wird mit `n / (n + K)` gewichtet (n = Spiele; K = 600 für
+Matchups und Meta, 1500 für Synergien). Wenige Spiele ziehen einen Wert Richtung 0. Fehlt ein Wert, zählt
+er als 0 und senkt die angezeigte Datenlage. Es wird nichts geschätzt. Champions mit unter 2 % Pickrate
+werden vor allem von Spezialisten gespielt, deshalb zählt ihre Winrate bei Meta nur anteilig.
+
+**Balance ist keine Statistik**, sondern eine feste Regel (höchstens +3, mindestens −2 Punkte). Die
+Einstufung der Champions stammt von Riot.
+
+Die Gewichte stehen oben in `src/advisor.js`.
+
+## Wie der Spielplan entsteht
+
+Grundlage sind die lolalytics-Daten genau dieses Matchups (Diamond II+):
+
+- **Winrate nach Spiellänge** (0–15, 15–20, … 40+ Minuten), zusammengefasst zu Früh (0–20), Mitte (20–30)
+  und Spät (30+). Spiele, die früh enden, gewinnt fast immer das Team, das früh vorne lag. Wer kurze
+  Spiele gewinnt, gewinnt also die frühe Phase.
+- **First Blood und erster Turm:** wie oft dein Team sie in diesem Matchup holt.
+- **Sicherheit:** Jede Aussage wird gegen 50 % getestet. "gesichert" = 95 %, "Tendenz" = 80 %, darunter
+  "offen". Bei "offen" behauptet die App keine Richtung.
+- **Gründe:** Reichweite (Data Dragon), Mobilität, Kontrolle, Robustheit, Nah-/Fernkampf (Riots
+  Champion-Einstufung). Ein Grund wird nur genannt, wenn er zur gemessenen Richtung passt. Beispiel:
+  Hat ein Fernkämpfer gegen einen Assassinen früh keinen Vorteil, sagt die App das, statt "mehr Reichweite"
+  als Vorteil zu behaupten.
+- **Tipps** sind feste Regeln, abhängig von Rolle und Phase. Champion-spezifisches Wissen (Fähigkeiten,
+  Combos) gibt es nicht.
+
+Im Spiel bleibt der Plan aus der Champ Select sichtbar. Die App liest dabei nichts aus dem laufenden Spiel:
+Werkzeuge, die die Minimap auslesen oder live Anweisungen geben, verbietet Riot.
+
+## Daten
+
+| Quelle | Wofür | Aktualisierung |
+|---|---|---|
+| Riot Data Dragon | aktueller Patch, Champion-Namen, Porträts | Prüfung alle 30 Minuten |
+| CommunityDragon | Runen (Baum, Namen, Original-Icons), Riots Champion-Einstufung | bei neuem Patch |
+| lolalytics | Winrate, Pickrate, Banrate, Matchups, Synergien, Runen, Builds, One-Tricks | Tier-Listen alle 6 h, Rest alle 12 h |
+| pros.lol | letzte Solo-Queue-Spiele von Profispielern | alle 3 h |
+| League-Client (lokal) | Champ Select: Picks, Bans, Hover, Positionen | etwa jede Sekunde |
+| League-Client (lokal) | Spielerprofile: Rang, Match-Verlauf (50 Spiele), Mastery, Spiele und Timelines für den Rückblick | Profile 10 min |
+| lolpros.gg | Profis und Semi-Profis (Name, Team, Position, Peak) | 24 h pro Riot-ID |
+| op.gg (öffentliche Profilseite, optional) | Ränge aller Saisons, echte Bilanz, Spieler auf anderen Servern | 24 h pro Riot-ID |
+
+- Filter für alle Statistiken: einstellbarer Rang (Standard Diamant II+), einstellbare Region (Standard alle), Ranked Solo/Duo, aktueller Patch.
+- Oben rechts stehen Patch, Rang-Filter und das Alter der ältesten verwendeten Daten. Ein Klick lädt neu.
+- Bei einem neuen Patch lädt die App alles neu. Hat der neue Patch im gewählten Rang noch weniger als
+  ein Viertel der Spiele des Vorpatches, zeigt sie die Daten des Vorpatches und sagt das deutlich.
+- Schlägt eine Aktualisierung fehl, erscheint eine Warnung. Daten, die älter als 7 Tage sind, werden
+  nicht mehr verwendet.
+
+### Einschränkungen der Quellen
+
+- **lolalytics:** Die App nutzt dieselbe Schnittstelle wie die Website. Sie ist nicht offiziell
+  dokumentiert und kann sich jederzeit ändern. Dann zeigt die App eine Warnung statt falscher Zahlen.
+  Die Daten gehören lolalytics. Die App ist für den privaten Gebrauch gedacht und ruft sparsam ab
+  (Cache, höchstens zwei Abrufe gleichzeitig, rund 15 Abrufe pro Champ Select).
+- **Riot Games API:** nicht genutzt. Sie liefert keine fertigen Winrates. Man müsste selbst hunderttausende
+  Spiele sammeln, und ein persönlicher Schlüssel läuft nach 24 Stunden ab.
+- **pros.lol:** gleiche Art Schnittstelle wie lolalytics (gehört dazu). Meist 15 Spiele pro Champion:
+  Die App zeigt deshalb Anzahlen statt Winrates.
+- **U.GG, League of Graphs, probuildstats:** nicht genutzt. Sie sperren automatische Abrufe.
+- Die Daten gelten für einen Patch. Am Anfang eines Patches und bei seltenen Matchups sind die
+  Spielzahlen klein. Das zeigt die Datenlage an jeder Empfehlung.
+
+## Testen ohne League
+
+Zwei Terminals im Ordner:
+
+```bash
+npm run mock
+```
+
+```bash
+npm run start:mock
+```
+
+Simuliert wird nur der Client: Lobby, Planung, Bans, Picks, Ladebildschirm, Spiel, Spielende mit Rückblick,
+zehn erfundene Spielerprofile mit Verlauf, Spielersuche (z. B. `Shadow#ZED`) und Import. Alle Statistiken kommen
+auch dann echt von lolalytics. Logik-Tests ohne Internet: `npm test`.
+
+## Aufbau
+
+```
+src/main.js          Fenster, Ablauf, Verbindung der Teile
+src/lcu.js           Verbindung zum League-Client
+src/static-data.js   Patch, Champions, Runen, Champion-Einstufung
+src/lolalytics.js    Statistik-Abrufe mit Cache und Fehlerbehandlung
+src/cache.js         Cache auf der Festplatte
+src/advisor.js       Bewertung: Picks und Bans
+src/runes.js         Runenempfehlung
+src/matchup.js       Spielplan: Wann und Wieso eines Matchups
+src/pros.js          Pro-Spiele von pros.lol
+src/champion.js      Champion-Seite (Build-Reihenfolge, Skills, Tipps, Matchups)
+src/players.js       Spieler-Analyse und Profil der Spielersuche
+src/lolpros.js       Profi-Erkennung über lolpros.gg
+src/recap.js         Rückblick nach dem Spiel
+src/opgg.js          Saison-Historie und Bilanz von op.gg
+renderer/            Oberfläche
+```
+
+## Hinweise
+
+Rift Coach ist ein kostenloses Fan-Projekt für den privaten Gebrauch. Die Statistiken gehören den jeweiligen Seiten
+(lolalytics, pros.lol, lolpros.gg, op.gg); die App ruft sie sparsam und mit Cache ab und kann jederzeit von ihnen
+gesperrt werden. Nicht mit lolalytics, pros.lol, lolpros.gg oder op.gg verbunden.
+
+Rift Coach isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
+involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or
+registered trademarks of Riot Games, Inc.
