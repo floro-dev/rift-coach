@@ -251,6 +251,16 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     { Darius: 'top', LeeSin: 'jungle', Zed: 'middle' }
   );
   assert.equal(pick.laneOpponent.champ.name, 'Zed');
+  assert.equal(pick.laneOpponent.manual, false);
+  // selbst gewählter Lane-Gegner: Darius tauscht mit Zed die Position
+  const swapped = advise(mock.session(30), { ...ctx, laneOpponentId: C.Darius });
+  assert.equal(swapped.laneOpponent.champ.name, 'Darius');
+  assert.equal(swapped.laneOpponent.manual, true);
+  assert.deepEqual(
+    Object.fromEntries(swapped.enemies.filter((e) => e.champ).map((e) => [e.champ.name, e.pos])),
+    { Darius: 'middle', LeeSin: 'jungle', Zed: 'top' }
+  );
+  assert.equal(advise(mock.session(30), { ...ctx, laneOpponentId: 99999 }).laneOpponent.champ.name, 'Zed', 'unbekannte ID: automatisch');
   assert.deepEqual(pick.needs, ['Magic damage', 'Frontline', 'Crowd control']);
   near(pick.enemyDamage.physical, 0.85, 0.001);
 
@@ -823,6 +833,68 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.equal(fs.readFileSync(path.join(dir, 'stats', 'lola_16.23_d2_plus_list2_top.json'), 'utf8'), '{}', 'neuere Datei im Ziel bleibt');
     assert.ok(!fs.existsSync(path.join(old, 'stats')), 'Rest im alten Ordner aufgeräumt');
     fs.rmSync(ud, { recursive: true, force: true });
+  }
+
+  // ================= Hover-Texte aus Riots HTML =================
+  {
+    const { richText, itemTip } = require('../src/static-data');
+    const t = itemTip({ description: '<mainText><stats><attention>36</attention> Attack Damage<br><attention>30%</attention> Attack Speed</stats><br><br><passive>Spellblade</passive><br>Deals <physicalDamage>bonus damage</physicalDamage> & more <script>x</script><img src=x onerror=alert(1)></mainText>' });
+    assert.deepEqual(t.stats, ['<b>36</b> Attack Damage', '<b>30%</b> Attack Speed']);
+    assert.equal(t.text, '<b>Spellblade</b><br>Deals <span class="t-phys">bonus damage</span> &amp; more x', 'nur erlaubte Tags, Rest escaped/entfernt');
+    assert.equal(richText("a <font color='#fff'>B</font> @f1@<br><br><br><br>c"), 'a <span class="t-key">B</span> …<br><br>c');
+    assert.equal(richText('1 < 2'), '1 &lt; 2');
+  }
+
+  // ================= Spieler-Vorschläge =================
+  {
+    const { collectKnown, matchPlayers } = require('../src/suggest');
+    const list = collectKnown({
+      me: { puuid: 'a', gameName: 'Ahri Main', tagLine: 'EUW', icon: 1 },
+      friends: [{ puuid: 'b', gameName: 'Ahriman', gameTag: 'KEK', icon: 2 }, { puuid: 'a', gameName: 'Ahri Main', gameTag: 'EUW' }],
+      recent: [{ puuid: 'c', gameName: 'Big Ahri', tagLine: 'EUW', gameCreationDate: '2026-11-27T20:00:00Z' }, { puuid: 'd', gameName: 'Zed', tagLine: 'EUW' }],
+      cached: [{ puuid: 'c', gameName: 'Big Ahri', tagLine: 'EUW', icon: 7 }],
+    });
+    assert.equal(list.length, 4, 'ohne Doppelte');
+    assert.equal(list.find((p) => p.puuid === 'c').icon, 7, 'Profilbild ergänzt');
+    assert.deepEqual(matchPlayers(list, 'ahri').map((p) => p.puuid), ['a', 'b', 'c'], 'Anfang vor Teiltreffer, du vor Freunden');
+    assert.deepEqual(matchPlayers(list, 'ahri#k').map((p) => p.puuid), ['b'], 'Tag filtert');
+    assert.deepEqual(matchPlayers(list, 'a'), [], 'erst ab 2 Zeichen');
+  }
+
+  // ================= LP pro Spiel =================
+  {
+    const { LpTracker, score } = require('../src/lp');
+    const st = (tier, division, lp, wins, losses) => ({ queues: [{ queueType: 'RANKED_SOLO_5x5', tier, division, leaguePoints: lp, wins, losses }] });
+    assert.equal(score({ tier: 'GOLD', division: 'I', leaguePoints: 50 }) - score({ tier: 'GOLD', division: 'II', leaguePoints: 50 }), 100);
+    const lp = new LpTracker();
+    lp.start(1, 420, st('GOLD', 'I', 90, 10, 10));
+    assert.equal(lp.settle(st('GOLD', 'I', 90, 10, 10)), false, 'Rang noch nicht aktualisiert');
+    assert.equal(lp.settle(st('PLATINUM', 'IV', 10, 11, 10)), true);
+    assert.equal(lp.get(1).delta, 20, 'Aufstieg mitgerechnet');
+    assert.equal(lp.get(1).promo, 'up');
+    lp.start(2, 450, st('GOLD', 'I', 90, 10, 10));
+    assert.equal(lp.pending(), false, 'ARAM zählt nicht');
+    lp.start(3, 420, st('MASTER', 'I', 10, 50, 40));
+    lp.settle(st('DIAMOND', 'I', 75, 50, 41));
+    assert.equal(lp.get(3).delta, -35, 'Abstieg aus Master (Master 0 = Diamond I 100)');
+  }
+
+  // ================= Match-Verlauf: Fehler = später erneut, nicht "privat" =================
+  {
+    const { PlayerService } = require('../src/players');
+    let fail = true;
+    let t = 0;
+    const lcu = { get: (p) => (p.includes('/matches') ? (fail ? Promise.reject(new Error('timeout')) : Promise.resolve({ games: { games: [] } })) : Promise.resolve(null)) };
+    const ps = new PlayerService({ lcu, now: () => t });
+    ps.get('x');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(ps.get('x').historyFailed, true);
+    assert.equal(ps.get('x').historyHidden, false, 'kein "privat" bei Zeitüberschreitung');
+    fail = false;
+    t += 16000;
+    ps.get('x');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(ps.get('x').historyFailed, false, 'nach 15 s erneut versucht');
   }
 
   console.log('Alle Tests bestanden.');

@@ -357,10 +357,65 @@ function renderLastGame(g) {
   if (!g || !g.champ) return paint($('last-game'), '');
   paint($('last-game'), `<button class="last-game press ${g.win ? 'win' : 'loss'}" data-recap="${esc(g.gameId)}">
       ${portrait(g.champ, 36).replace('data-champ', 'data-x')}
-      <span class="lg-txt"><b>${g.win ? 'Victory' : 'Defeat'}</b> · ${esc(g.champ.name)} ${esc(g.kda || '')}<small>${esc([g.queue, g.duration ? `${Math.round(g.duration / 60)} min` : null, g.at ? relTime(g.at) : null].filter(Boolean).join(' · '))}</small></span>
+      <span class="lg-txt"><b>${g.win ? 'Victory' : 'Defeat'}</b>${lpBadge(g.lp)} · ${esc(g.champ.name)} ${esc(g.kda || '')}<small>${esc([g.queue, g.duration ? `${Math.round(g.duration / 60)} min` : null, g.at ? relTime(g.at) : null].filter(Boolean).join(' · '))}</small></span>
       <span class="lg-go">Open recap</span>
     </button>`);
 }
+
+// ---------- Hover-Fenster mit offiziellen Beschreibungen ----------
+// Gefunden über die Bild-Adresse: jedes Item-, Runen-, Zauber- oder Fähigkeiten-Icon bekommt so sein Fenster.
+
+const lpBadge = (lp) => (lp == null ? '' : `<span class="lp-d ${lp > 0 ? 'pos' : lp < 0 ? 'neg' : ''}" title="League points from this game (tracked by Rift Coach)">${lp > 0 ? '+' : lp < 0 ? '−' : '±'}${Math.abs(lp)} LP</span>`);
+
+const TIPS = new Map();
+function addTip(icon, tip) { if (icon) TIPS.set(icon, tip); }
+function loadTips(t) { if (t) for (const [k, v] of Object.entries(t)) if (!TIPS.has(k) || !TIPS.get(k).kind?.startsWith('Ability')) TIPS.set(k, v); }
+api.onTips(loadTips);
+api.getTips().then(loadTips).catch(() => {});
+
+const tipEl = document.createElement('div');
+tipEl.className = 'gtip';
+tipEl.setAttribute('role', 'tooltip');
+document.body.appendChild(tipEl);
+let tipFor = null;
+
+function tipHtml(t) {
+  const meta = [t.gold ? `<span class="gold">${t.gold} gold</span>` : '', t.cd ? `<span>Cooldown ${esc(t.cd)}s</span>` : '', t.cost ? `<span>Cost ${esc(t.cost)}</span>` : '', t.range ? `<span>Range ${esc(t.range)}</span>` : ''].filter(Boolean).join('');
+  // text/stats sind in der App aus Riots HTML bereinigt (nur <b>, <i>, <br>, <span class>)
+  return `<div class="gt-head"><img src="${esc(tipFor.currentSrc || tipFor.src)}" alt=""><div><div class="gt-name">${esc(t.name)}</div><div class="gt-kind">${esc(t.kind)}</div></div></div>
+    ${meta ? `<div class="gt-meta">${meta}</div>` : ''}
+    ${t.stats?.length ? `<div class="gt-stats">${t.stats.map((x) => `<div>${x}</div>`).join('')}</div>` : ''}
+    ${t.text ? `<div class="gt-text">${t.text}</div>` : ''}`;
+}
+function placeTip() {
+  const r = tipFor.getBoundingClientRect();
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight, pad = 8;
+  let x = r.left + r.width / 2 - w / 2;
+  let y = r.top - h - 10;
+  if (y < pad) y = r.bottom + 10;
+  x = Math.max(pad, Math.min(x, innerWidth - w - pad));
+  y = Math.max(pad, Math.min(y, innerHeight - h - pad));
+  tipEl.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+function hideTip() { tipFor = null; tipEl.classList.remove('on'); }
+document.addEventListener('mouseover', (e) => {
+  const img = e.target.closest?.('img');
+  if (img === tipFor) return;
+  const t = img && TIPS.get(img.getAttribute('src'));
+  if (!t) return hideTip();
+  // eingebauten Browser-Tooltip abschalten, sonst erscheinen zwei
+  if (img.title) { img.dataset.title = img.title; img.removeAttribute('title'); }
+  const holder = img.closest('[title]');
+  if (holder && holder !== document.body && holder.title.startsWith(t.name)) { holder.dataset.title = holder.title; holder.removeAttribute('title'); }
+  tipFor = img;
+  // was vorher im Browser-Tooltip stand (z. B. Siegquote), bleibt als Zeile erhalten
+  const note = [img.dataset.title, holder?.dataset.title].find((x) => x && x !== t.name && !/^[QWER]: |^Passive: /.test(x));
+  tipEl.innerHTML = tipHtml(t) + (note ? `<div class="gt-note">${esc(note)}</div>` : '');
+  tipEl.classList.add('on');
+  placeTip();
+});
+addEventListener('scroll', hideTip, true);
+addEventListener('blur', hideTip);
 
 api.onIdle((v) => {
   show('idle');
@@ -388,7 +443,14 @@ function slotRow(m, { pos, isMe = false, hover = false, guess = false }) {
 function renderDraft(v) {
   paint($('allies'), v.allies.map((a) => slotRow(a, { pos: a.pos, isMe: a.isMe, hover: Boolean(a.champ) && !a.locked, guess: a.posGuessed })).join(''));
   paint($('needs'), v.needs.length ? `<div class="label">Your team lacks</div>${v.needs.map((n) => `<span class="chip accent">${esc(n)}</span>`).join('')}` : '');
-  paint($('enemies'), v.enemies.map((e) => slotRow(e, { pos: e.pos, guess: Boolean(e.champ) })).join(''));
+  const opp = v.laneOpponent;
+  paint($('enemies'), v.enemies.map((e) => {
+    const row = slotRow(e, { pos: e.pos, guess: Boolean(e.champ) && !(opp?.manual && e.champ?.id === opp.id) });
+    if (!e.champ || !v.position) return row;
+    const isOpp = opp?.id === e.champ.id;
+    const title = isOpp ? (opp.manual ? 'You set this as your lane opponent. Click to estimate automatically again.' : `Estimated lane opponent in ${v.positionName}`) : `Set ${e.champ.name} as your lane opponent`;
+    return row.replace(/<\/div>$/, `<button class="opp-btn ${isOpp ? 'on' : ''} ${isOpp && opp.manual ? 'manual' : ''}" data-opp="${isOpp && opp.manual ? '' : e.champ.id}" title="${esc(title)}">${isOpp ? (opp.manual ? 'Lane ✓' : 'Lane') : 'vs me?'}</button></div>`);
+  }).join(''));
 
   const d = v.enemyDamage;
   paint($('enemy-damage'), d ? `<div class="dmg">
@@ -405,10 +467,10 @@ function renderDraft(v) {
 function renderPhase(v) {
   $('phase').className = `phase ${v.inGame ? 'ingame' : v.myAction || ''}`;
   const phases = { PLANNING: 'Planning', BAN_PICK: 'Bans & picks', FINALIZATION: 'Final preparation', GAME_STARTING: 'Game starting', IN_GAME: 'In game' };
-  $('phase-title').textContent = v.inGame && v.loadingScreen ? 'Loading screen' : v.myAction === 'ban' ? 'Your ban' : v.myAction === 'pick' ? 'Your pick' : phases[v.phase] || 'Champ Select';
+  $('phase-title').textContent = v.inGame && v.loadingScreen ? 'Loading screen' : v.inGame && v.playersFirst ? 'Game started' : v.myAction === 'ban' ? 'Your ban' : v.myAction === 'pick' ? 'Your pick' : phases[v.phase] || 'Champ Select';
   const src = { manual: 'set manually', client: 'from champ select', champion: 'from your champion' }[v.positionSource];
   $('phase-sub').textContent = v.inGame
-    ? (v.loadingScreen ? 'Who you play with and against – the game plan comes back when the game starts' : 'Your game plan from champ select – no live game data')
+    ? (v.playersFirst ? 'Who you play with and against – the game plan comes back 1:30 into the game' : 'Your game plan from champ select – no live game data')
     : v.position ? `Recommendations for ${v.positionName} · ${src}` : 'No role detected – pick a role at the top';
 
   // Timer-Ring: läuft von voll nach leer
@@ -558,6 +620,14 @@ function renderBans(v) {
     : 'Ban value = chance the champion gets picked × strength this patch. Hover a champion to include its counters.';
 }
 
+// Lane-Gegner selbst festlegen (leere ID = wieder automatisch)
+$('enemies').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-opp]');
+  if (!b) return;
+  b.classList.add('busy');
+  api.setLaneOpponent(b.dataset.opp ? Number(b.dataset.opp) : null);
+});
+
 $('pick-list').addEventListener('click', (e) => {
   if (e.target.closest('[data-champ]')) return; // Porträt: öffnet die Champion-Seite
   const card = e.target.closest('.card[data-key]');
@@ -605,7 +675,7 @@ function renderPlan(v) {
     ${v.position === 'jungle' ? '<p class="footnote">As jungler: ganks pay off where your lane is strong early. Where it is weak early, expect enemy ganks.</p>' : ''}</div>`;
 
   if (a.state === 'none') return paint(el, `<div class="empty-state"><strong>No champion yet</strong>Hover or pick a champion to build your game plan.</div>`);
-  if (a.state === 'no-opponent') return paint(el, `<div class="empty-state"><strong>Lane opponent unknown</strong>The game plan for ${esc(a.me.name)} appears once your opponent in ${esc(v.positionName || 'your lane')} is known.</div>${lanes}`);
+  if (a.state === 'no-opponent') return paint(el, `<div class="empty-state"><strong>Lane opponent unknown</strong>The game plan for ${esc(a.me.name)} appears once your opponent in ${esc(v.positionName || 'your lane')} is known. You can also set it yourself: hover an enemy and click "vs me?".</div>${lanes}`);
   if (a.state === 'loading') return paint(el, `<div class="skeleton"></div><div class="skeleton"></div>${lanes}`);
   if (a.state === 'no-data') return paint(el, `<div class="empty-state"><strong>Not enough games</strong>${esc(a.me.name)} vs ${esc(a.opp.name)} was only played ${int(a.games)} times in ${esc(v.data.tier)} this patch. That is not enough for a reliable game plan.</div>${lanes}`);
 
@@ -669,7 +739,8 @@ function playerCard(p, i) {
   if (h && (h.today.wins || h.today.losses)) tags.push(`<span class="chip ${h.today.wins > h.today.losses ? 'good' : h.today.wins < h.today.losses ? 'neg' : ''}">Today ${h.today.wins}W ${h.today.losses}L</span>`);
   if (h?.solo?.games) tags.push(`<span class="chip" title="Ranked Solo/Duo games in the recent match history">Solo/Duo last ${h.solo.games}: ${h.solo.wr}% (${h.solo.wins}W ${h.solo.games - h.solo.wins}L)</span>`);
   else if (h?.games) tags.push(`<span class="chip" title="No Ranked Solo/Duo in the recent match history: all Summoner's Rift games">Last ${h.games} SR: ${h.wr}% (${h.wins}W ${h.games - h.wins}L)</span>`);
-  if (p.historyHidden) tags.push('<span class="chip">Match history private</span>');
+  if (p.historyFailed) tags.push('<span class="chip" title="The League client did not answer in time. Retrying every 15 seconds.">Match history loading …</span>');
+  else if (p.historyHidden) tags.push('<span class="chip">No match history</span>');
   if (p.champ && h?.onChamp) tags.push(`<span class="chip" title="Games on this champion in the last ${h.games} games, and mastery">${esc(p.champ.name)}: ${h.onChamp.games} games${p.mastery ? ` · M${p.mastery.level} ${p.mastery.points >= 1000 ? `${Math.round(p.mastery.points / 1000)}k` : p.mastery.points}` : ''}</span>`);
   const mains = h?.mains?.length
     ? `<div class="pc-mains"><span>Mains</span>${h.mains.map((m) => `<span class="m" title="${esc(m.champ.name)}: ${m.games} games, ${m.wr}% win rate">${portrait(m.champ, 22)}${m.games} · ${m.wr}%</span>`).join('')}</div>`
@@ -699,8 +770,8 @@ function renderPlayers(v) {
 // ---------- Tabs ----------
 
 function currentTab(v) {
-  const auto = v.inGame ? (v.loadingScreen ? 'players' : 'plan') : v.myAction === 'ban' ? 'bans' : v.myAction === 'pick' ? 'picks' : v.myLocked || v.phase === 'FINALIZATION' ? 'plan' : 'picks';
-  const key = `${v.inGame}|${v.loadingScreen}|${v.myAction}|${v.myLocked}|${v.phase === 'FINALIZATION'}`;
+  const auto = v.inGame ? (v.playersFirst ? 'players' : 'plan') : v.myAction === 'ban' ? 'bans' : v.myAction === 'pick' ? 'picks' : v.myLocked || v.phase === 'FINALIZATION' ? 'plan' : 'picks';
+  const key = `${v.inGame}|${v.playersFirst}|${v.myAction}|${v.myLocked}|${v.phase === 'FINALIZATION'}`;
   if (key !== ui.autoKey) { ui.autoKey = key; ui.tab = 'auto'; }
   return ui.tab === 'auto' ? auto : ui.tab;
 }
@@ -961,28 +1032,59 @@ const searchBox = $('search-box');
 const searchInput = $('search');
 let hl = 0;
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+let sugg = { q: '', list: [] };
+let suggTimer = null;
+function askSuggestions(raw) {
+  clearTimeout(suggTimer);
+  if (norm(raw.split('#')[0]).length < 2) { sugg = { q: raw, list: [] }; return; }
+  suggTimer = setTimeout(async () => {
+    const list = await api.suggestPlayers(raw).catch(() => []);
+    if (searchInput.value.trim() !== raw) return; // inzwischen weitergetippt
+    sugg = { q: raw, list };
+    renderResults();
+  }, 120);
+}
 function renderResults() {
   const raw = searchInput.value.trim();
   const q = norm(raw);
   const riot = /^[^#]{2,}#[^#\s]{2,5}$/.test(raw) ? raw : null;
-  const champHits = q && !raw.includes('#') ? champList.filter((c) => norm(c.name).includes(q)).sort((a, b) => norm(a.name).indexOf(q) - norm(b.name).indexOf(q)).slice(0, 7) : [];
-  const hits = [...(riot ? [{ player: riot }] : []), ...champHits];
+  const champHits = q && !raw.includes('#') ? champList.filter((c) => norm(c.name).includes(q)).sort((a, b) => norm(a.name).indexOf(q) - norm(b.name).indexOf(q)).slice(0, raw.length > 2 ? 5 : 7) : [];
+  const people = sugg.q && norm(raw).startsWith(norm(sugg.q.split('#')[0]).slice(0, 2)) ? sugg.list : [];
+  const exact = riot && people.find((p) => p.riotId.toLowerCase() === riot.toLowerCase());
+  const playerHits = people.slice(0, champHits.length ? 4 : 6).map((p) => ({ person: p }));
+  const lookup = riot && !exact ? [{ player: riot }] : [];
+  const hits = raw.includes('#') ? [...playerHits, ...lookup] : [...champHits, ...playerHits];
   hl = Math.min(hl, Math.max(0, hits.length - 1));
+  let shownPeople = false;
   $('search-results').innerHTML = hits.length
-    ? hits.map((c, i) => c.player
-      ? `<button class="${i === hl ? 'hl' : ''} player-hit" data-player="${esc(c.player)}"><span class="ph-ico">👤</span>Look up player <b>${esc(c.player)}</b></button>`
-      : `<button class="${i === hl ? 'hl' : ''}" data-id="${c.id}"><img class="portrait p-28" src="${esc(c.icon)}" alt="">${esc(c.name)}</button>`).join('')
-    : raw.includes('#') ? '<div class="none">Type the full Riot ID, e.g. Name#EUW</div>' : '<div class="none">No champion found. For players type Name#Tag</div>';
+    ? hits.map((c, i) => {
+      const cls = i === hl ? 'hl' : '';
+      if (c.player) return `<button class="${cls} player-hit" data-player="${esc(c.player)}"><span class="ph-ico">👤</span>Look up player <b>${esc(c.player)}</b></button>`;
+      if (c.person) {
+        const p = c.person;
+        const [n, t] = p.riotId.split('#');
+        const head = !shownPeople && champHits.length ? '<div class="res-h">Players</div>' : '';
+        shownPeople = true;
+        return `${head}<button class="${cls} person-hit" data-puuid="${esc(p.puuid || '')}" data-player="${esc(p.riotId)}">${p.icon ? `<img class="pi" src="${esc(p.icon)}" alt="">` : '<span class="pi"></span>'}<span class="pn">${esc(n)}<small>#${esc(t)}</small></span><span class="ps">${esc(p.note)}</span></button>`;
+      }
+      return `<button class="${cls}" data-id="${c.id}"><img class="portrait p-28" src="${esc(c.icon)}" alt="">${esc(c.name)}</button>`;
+    }).join('')
+    : raw.includes('#') ? '<div class="none">Type the full Riot ID, e.g. Name#EUW</div>' : '<div class="none">No champion or known player found. For any player type Name#Tag</div>';
   searchBox.classList.toggle('open', Boolean(q));
   return hits;
 }
 searchInput.addEventListener('focus', async () => { if (!champList.length) champList = await api.getChampions(); });
-searchInput.addEventListener('input', () => { hl = 0; renderResults(); });
+searchInput.addEventListener('input', () => { hl = 0; askSuggestions(searchInput.value.trim()); renderResults(); });
 searchInput.addEventListener('keydown', (e) => {
   const hits = renderResults();
   if (e.key === 'ArrowDown') { hl = Math.min(hl + 1, hits.length - 1); renderResults(); e.preventDefault(); }
   if (e.key === 'ArrowUp') { hl = Math.max(hl - 1, 0); renderResults(); e.preventDefault(); }
-  if (e.key === 'Enter' && hits[hl]) { if (hits[hl].player) pickPlayer(hits[hl].player); else pickResult(hits[hl].id); }
+  if (e.key === 'Enter' && hits[hl]) {
+    const h = hits[hl];
+    if (h.person) pickPerson(h.person.puuid, h.person.riotId);
+    else if (h.player) pickPlayer(h.player);
+    else pickResult(h.id);
+  }
   if (e.key === 'Escape') { searchInput.value = ''; searchBox.classList.remove('open'); searchInput.blur(); }
 });
 function pickResult(id) {
@@ -990,6 +1092,13 @@ function pickResult(id) {
   searchBox.classList.remove('open');
   searchInput.blur();
   openChampion(id);
+}
+function pickPerson(puuid, riotId) {
+  if (!puuid) return pickPlayer(riotId);
+  searchInput.value = '';
+  searchBox.classList.remove('open');
+  searchInput.blur();
+  pushOverlay({ kind: 'player', puuid, label: riotId });
 }
 function pickPlayer(riotId) {
   searchInput.value = '';
@@ -999,11 +1108,18 @@ function pickPlayer(riotId) {
 }
 $('search-results').addEventListener('mousedown', (e) => {
   const pl = e.target.closest('button[data-player]');
-  if (pl) { e.preventDefault(); pickPlayer(pl.dataset.player); return; }
+  if (pl) { e.preventDefault(); if (pl.dataset.puuid) pickPerson(pl.dataset.puuid, pl.dataset.player); else pickPlayer(pl.dataset.player); return; }
   const b = e.target.closest('button[data-id]');
   if (b) { e.preventDefault(); pickResult(b.dataset.id); }
 });
 searchInput.addEventListener('blur', () => setTimeout(() => searchBox.classList.remove('open'), 120));
+
+// Eigenes Profil
+$('btn-me').addEventListener('click', async () => {
+  const me = await api.getMe();
+  if (!me) return pushOverlay({ kind: 'player', query: 'My profile' }); // zeigt "Client muss laufen"
+  pushOverlay({ kind: 'player', puuid: me.puuid, label: me.label });
+});
 
 // Winrate-Verlauf als Linie mit Fläche, Durchschnittslinie und Hover.
 // Die SVG-Fläche wird frei gestreckt (passt sich jeder Fensterbreite an). Schrift, Punkt und Tooltip sind
@@ -1139,6 +1255,10 @@ function renderChampPage(v) {
 
   // Tipps: fortgeschrittene Erkenntnisse aus den Zahlen; Riots Grundlagen-Tipps eingeklappt
   const d = v.detail;
+  if (d?.spells) {
+    if (d.passive?.tip) addTip(d.passive.icon, { kind: 'Passive', name: d.passive.name, ...d.passive.tip });
+    for (const sp of d.spells) if (sp.tip) addTip(sp.icon, { kind: `Ability · ${sp.key}`, name: sp.name, ...sp.tip });
+  }
   let tips = '<div class="panel-head"><h2>Advanced tips</h2></div><div class="tips">';
   if (d?.spells) tips += `<div class="abil">${[d.passive, ...d.spells].map((sp) => `<img src="${esc(sp.icon)}" title="${esc(sp.key ? `${sp.key}: ` : 'Passive: ')}${esc(sp.name)}${sp.desc ? ` – ${esc(sp.desc)}` : ''}" alt="">`).join('')}</div>`;
   if (v.dataTips?.length) tips += v.dataTips.map((t) => `<div class="tip-item adv"><span class="cat">${esc(t.cat)}</span><span>${esc(t.text)}</span></div>`).join('');
@@ -1197,6 +1317,7 @@ const sameEntry = (a, b) => a && b && a.kind === b.kind && String(a.puuid || a.g
 
 function enterOverlay(e) {
   ui.overlay = e.kind;
+  $('btn-me').classList.remove('on');
   if (e.kind === 'player') {
     api.closeRecap();
     paint($('pp'), '<div class="skeleton"></div><div class="skeleton"></div>');
@@ -1223,6 +1344,7 @@ function closeOverlays() {
   if (top?.kind === 'recap') ui.recapClosedFor = top.gameId;
   ui.stack = [];
   ui.overlay = null;
+  $('btn-me').classList.remove('on');
   api.closePlayer();
   api.closeRecap();
 }
@@ -1293,6 +1415,7 @@ document.addEventListener('click', (e) => {
 });
 
 function renderPlayer(v) {
+  $('btn-me').classList.toggle('on', Boolean(v.isMe));
   if (v.state === 'global') return renderGlobalPlayer(v);
   if (v.state === 'loading') return paint($('pp'), `<div class="pp-head"><div class="pp-name">${esc(v.query || 'Player')}</div><span class="muted small">loading profile …</span></div><div class="skeleton"></div><div class="skeleton"></div>`);
   if (v.state === 'error' || v.state === 'no-data') return paint($('pp'), `<div class="empty-state"><strong>${esc(v.query || 'Player')}</strong>${esc(v.message || 'No data available for this player.')}</div>`);
@@ -1310,6 +1433,9 @@ function renderPlayer(v) {
         <div class="muted small">${[v.level ? `Level ${v.level}` : null, v.region].filter(Boolean).map(esc).join(' · ')}</div>${pro}</div>
       <div class="pp-ranks">${rankTile('Solo/Duo', r.current)}${rankTile(r.peak?.allTime ? 'All-time peak' : 'Peak', r.peak && { ...r.peak, wr: null, wins: null })}${rankTile('Flex', r.flex)}</div>
     </div>`;
+  if (v.historyFailed) {
+    return paint($('pp'), `${head}<div class="empty-state"><strong>Loading match history …</strong>The League client is busy. Retrying every 15 seconds.</div>`);
+  }
   if (v.historyHidden || !v.totalGames) {
     return paint($('pp'), `${head}<div class="empty-state"><strong>No recent games</strong>The client returned no match history for this player.</div>`);
   }
@@ -1332,13 +1458,13 @@ function renderPlayer(v) {
   const games = `<div class="panel"><div class="panel-head"><h2>Recent games · ${esc(q.label)}</h2><span class="muted small">click a game for the recap</span></div>
       ${q.recent.map((g, i) => `<div class="pp-game ${g.remake ? 'remake' : g.win ? 'win' : 'loss'} link" data-recap="${esc(g.gameId)}" style="--i:${i}">
         <span class="res"></span>${portrait(g.champ, 36)}
-        <div class="pg-a"><b>${g.remake ? 'Remake' : g.win ? 'Victory' : 'Defeat'}</b><small>${esc(g.queue)}${g.pos ? ` · ${POS_LONG[g.pos]}` : ''}</small></div>
+        <div class="pg-a"><b>${g.remake ? 'Remake' : g.win ? 'Victory' : 'Defeat'}${lpBadge(g.lp)}</b><small>${esc(g.queue)}${g.pos ? ` · ${POS_LONG[g.pos]}` : ''}</small></div>
         <div class="pg-k"><b>${g.k ?? '–'} / <span class="neg">${g.d ?? '–'}</span> / ${g.a ?? '–'}</b><small>${g.cs != null ? `${g.cs} CS (${num(g.csm)})` : ''}</small></div>
         <div class="items">${g.items.slice(0, 7).map((x, j) => item(x, j)).join('')}</div>
         <div class="pg-t">${esc(relTime(g.at))}<small>${fmtDur(g.duration)}</small></div>
       </div>`).join('')}</div>`;
   paint($('pp'), `${head}${qSeg}${tiles}<div class="pp-grid"><div class="pp-col">${best}${games}</div><div class="pp-col">${roles}${mastery}</div></div>
-    <p class="footnote">From the League client: the last ${v.totalGames} games of all queues, remakes not counted. Lookups only work for players on your own server.</p>`);
+    <p class="footnote">From the League client: the last ${v.totalGames} games of all queues, remakes not counted. Lookups only work for players on your own server.${v.isMe ? ' LP +/− is tracked by Rift Coach for ranked games played while the app was running (the client does not store it).' : ''}</p>`);
   syncPpSeg();
 }
 

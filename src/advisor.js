@@ -144,7 +144,7 @@ function balanceOf(t, needs) {
 }
 
 function advise(session, ctx) {
-  const { champs, data, trait = () => null, role = 'auto', pickable = null, mastery = null } = ctx;
+  const { champs, data, trait = () => null, role = 'auto', pickable = null, mastery = null, laneOpponentId = null } = ctx;
   const champ = (id) => (id ? champs[id] || null : null);
   const { banned, allyBans, enemyBans, picked, myAction, myActionChamp } = parseSession(session);
 
@@ -193,6 +193,14 @@ function advise(session, ctx) {
   const enemies = (session.theirTeam || []).filter((m) => m.championId && champ(m.championId)).map((m) => ({ cellId: m.cellId, id: m.championId, champ: champ(m.championId) }));
   const enemyPos = assignPositions(enemies.map((e) => ({ laneDist: laneDist(e.id) })));
   enemies.forEach((e, i) => { e.pos = enemyPos[i]; });
+  // Vom Spieler gewählter Lane-Gegner: bekommt meine Position, der bisherige Kandidat tauscht mit ihm.
+  const chosen = laneOpponentId && myPos ? enemies.find((e) => e.id === laneOpponentId) : null;
+  if (chosen && chosen.pos !== myPos) {
+    const prev = enemies.find((e) => e.pos === myPos);
+    if (prev) prev.pos = chosen.pos;
+    chosen.pos = myPos;
+  }
+  if (chosen) chosen.manual = true;
 
   let loading = 0;
   const load = (v) => { if (v === undefined) loading++; return v || null; };
@@ -339,7 +347,7 @@ function advise(session, ctx) {
     myLocked,
     laneOpponent: (() => {
       const e = enemies.find((x) => x.pos === myPos);
-      return e ? { id: e.id, champ: e.champ, pos: e.pos } : null;
+      return e ? { id: e.id, champ: e.champ, pos: e.pos, manual: Boolean(e.manual) } : null;
     })(),
     allies: allies.map((a) => ({ cellId: a.cellId, isMe: a.isMe, champ: a.champ, locked: a.locked, pos: a.pos, posGuessed: Boolean(a.posGuessed) })),
     enemyList: enemies.map((e) => ({ id: e.id, champ: e.champ, pos: e.pos })),

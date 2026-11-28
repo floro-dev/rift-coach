@@ -29,18 +29,28 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   - **Pros** – die letzten Solo-Queue-Spiele von Profispielern (pros.lol): häufigste Runenseiten,
     beliebteste Items und jedes Spiel mit Spieler, Team, KDA, Gegner, Runen, Zaubern und Items.
 - **Im Spiel:** Spielplan, Runen und Build aus der letzten Champ Select bleiben sichtbar, auch nach einem
-  Neustart der App. Im **Ladebildschirm** springt die App auf den Tab **Players**, sobald das Spiel läuft, zurück
-  auf den **Game plan**. Der Players-Tab bleibt jederzeit anklickbar.
+  Neustart der App. Im **Ladebildschirm** springt die App auf den Tab **Players** und bleibt dort bis 1:30 Spielzeit,
+  danach zurück auf den **Game plan**. Der Players-Tab bleibt jederzeit anklickbar.
+- **Lane-Gegner selbst wählen:** In der Gegnerliste über einen Gegner fahren und **vs me?** klicken. Er tauscht die
+  Position mit dem geschätzten Gegner; Spielplan und Matchup-Runen richten sich danach. Nochmal klicken = wieder automatisch.
+- **Hover-Fenster:** Über Items, Runen, Beschwörerzauber und Fähigkeiten fahren zeigt Riots offizielle Beschreibung
+  (Data Dragon, CommunityDragon) mit Werten, Abklingzeit und Kosten.
 - **Players (Spieler-Analyse):** alle Spieler im Match, auch du: aktueller Rang mit Winrate, Peak-Rang,
   heutige Bilanz, Winrate der letzten Spiele, Mains, One-Trick / Main / First time auf dem aktuellen Champion,
   Serien. In Ranked ist die Champ Select anonym: Gegner erscheinen erst ab dem Ladebildschirm.
-  Karte anklicken öffnet das ganze Profil.
+  Karte anklicken öffnet das ganze Profil. Antwortet der Client im Ladebildschirm zu langsam, lädt die App den
+  Match-Verlauf alle 15 Sekunden erneut ("Match history loading …").
 - **Pro-Erkennung:** Ist ein Profi oder Semi-Profi im Spiel (lolpros.gg, vor allem EU-Server), erscheint oben
   ein Hinweis mit Name, Team, Position, Rang und Link. Gezählt wird nur ein exakter Treffer der Riot-ID.
-- **Spielersuche:** oben in der Suche `Name#Tag` eingeben. Profil mit Solo/Duo-, Flex- und Peak-Rang,
+- **Spielersuche:** oben in der Suche tippen. Ab zwei Buchstaben erscheinen Vorschläge mit Tag und Profilbild:
+  Freunde, zuletzt mitgespielte Spieler und Spieler aus geladenen Profilen (der Client bietet keine weltweite
+  Namenssuche). Alle anderen über `Name#Tag`. **My profile** oben öffnet das eigene Profil. Profil mit Solo/Duo-, Flex- und Peak-Rang,
   Winrate, KDA, CS/min und heutiger Bilanz, beste Champions, Rollen, höchste Mastery und die letzten Spiele.
   Ein Filter wählt die Queue (Solo/Duo, Flex, Normals, ARAM, Arena, Alle); alle Werte beziehen sich darauf,
   Standard ist Ranked Solo/Duo. Remakes zählen nie. Funktioniert für Spieler auf deinem Server (Daten aus dem Client).
+- **LP pro Spiel:** Der Client speichert keine LP-Änderungen. Die App merkt sich deinen Rang vor jedem Ranked-Spiel
+  (Solo/Duo, Flex) und danach; im eigenen Profil und bei "Last game" steht dann z. B. **+21 LP**. Nur für Spiele,
+  die mit laufender App gespielt wurden; Auf- und Abstiege werden mitgerechnet (`coach-data/lp-history.json`).
 - **Peak-Rang und Bilanz:** Der Client kennt nur diese und die letzte Saison und verbirgt bei fremden Spielern die
   Niederlagen (sonst stünde dort 100 %; jetzt steht dort "losses hidden"). Für Profis kommt der Peak aller Saisons von
   lolpros.gg. Optional (Einstellung "Use op.gg for peak ranks", standardmäßig aus) ergänzt op.gg für alle Spieler den
@@ -202,6 +212,8 @@ src/matchup.js       Spielplan: Wann und Wieso eines Matchups
 src/pros.js          Pro-Spiele von pros.lol
 src/champion.js      Champion-Seite (Build-Reihenfolge, Skills, Tipps, Matchups)
 src/players.js       Spieler-Analyse und Profil der Spielersuche
+src/suggest.js       Vorschläge der Spielersuche (Freunde, zuletzt mitgespielt)
+src/lp.js            LP-Gewinn/-Verlust pro eigenem Ranked-Spiel
 src/lolpros.js       Profi-Erkennung über lolpros.gg
 src/recap.js         Rückblick nach dem Spiel
 src/opgg.js          Saison-Historie und Bilanz von op.gg

@@ -160,6 +160,11 @@ main { flex: 1; min-height: 0; position: relative; }
 .slot.me { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); padding-left: 9px; margin-left: -9px; }
 .slot.me .where { color: var(--accent); }
 .slot .where.guess::after { content: "?"; }
+.slot .opp-btn { margin-left: auto; flex: none; font: inherit; font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; background: none; color: var(--faint); cursor: pointer; opacity: 0; transition: opacity 0.15s, color 0.15s, border-color 0.15s; }
+.slot:hover .opp-btn, .slot .opp-btn.on { opacity: 1; }
+.slot .opp-btn:hover { color: var(--text); border-color: var(--line); }
+.slot .opp-btn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.slot .opp-btn.manual { background: var(--accent-soft); }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
 
 .needs:empty { display: none; }
@@ -950,3 +955,46 @@ h2 { font-family: var(--display); font-size: 14px; font-weight: 600; letter-spac
 .meta-row.g-rose .nm, .meta-row.g-violet .nm, .meta-row.g-blue .nm { color: var(--text); }
 .grade.g-gold { background: linear-gradient(135deg, #ffe6a6, #e8b04a 55%, #b9812a); }
 .last-game .lg-go, .pro-banner a { font-weight: 650; }
+
+/* Hover-Fenster mit offiziellen Beschreibungen (Items, Runen, Zauber, Fähigkeiten) */
+.gtip { position: fixed; left: 0; top: 0; z-index: 1000; width: 300px; max-width: calc(100vw - 16px); padding: 12px 13px; border-radius: 12px;
+  background: rgba(24, 21, 27, 0.97); border: 1px solid var(--line-strong); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); font-size: 12px; line-height: 1.5; color: var(--muted);
+  pointer-events: none; opacity: 0; transition: opacity 0.12s; }
+.gtip.on { opacity: 1; }
+.gt-head { display: flex; gap: 10px; align-items: center; }
+.gt-head img { width: 36px; height: 36px; border-radius: 8px; flex: none; }
+.gt-name { font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--text); }
+.gt-kind { font-size: 11px; color: var(--faint); }
+.gt-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11px; color: var(--faint); }
+.gt-meta .gold { color: var(--gold); font-weight: 600; }
+.gt-stats { margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); color: var(--text); }
+.gt-stats b { color: var(--accent); font-weight: 700; }
+.gt-text { margin-top: 8px; }
+.gt-text b { color: var(--text); font-weight: 600; }
+.gt-text i { color: var(--faint); }
+.gtip .t-phys { color: #f0a35e; }
+.gtip .t-magic { color: #7fb4ff; }
+.gtip .t-true { color: #fff; }
+.gtip .t-heal { color: #6fd29a; }
+.gtip .t-speed { color: #f1d27a; }
+.gtip .t-key { color: #6fd0c6; }
+.gt-note { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); color: var(--text); font-size: 11.5px; }
+
+/* Spieler-Vorschläge in der Suche */
+.results .res-h { padding: 8px 8px 3px; font-size: 11px; color: var(--faint); }
+.results .person-hit .pi { width: 28px; height: 28px; border-radius: 50%; flex: none; background: rgba(255, 255, 255, 0.06); }
+.results .person-hit .pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results .person-hit .pn small { margin-left: 2px; color: var(--faint); font-weight: 500; }
+.results .person-hit .ps { margin-left: auto; padding-left: 8px; font-size: 11px; font-weight: 500; color: var(--faint); white-space: nowrap; }
+
+/* Eigenes Profil */
+.me-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 10px; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.me-btn svg { width: 15px; height: 15px; }
+.me-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.me-btn.on { color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 1440px) { .me-btn { width: 32px; padding: 0; justify-content: center; } .me-btn span { display: none; } }
+
+/* LP-Änderung pro Spiel */
+.lp-d { margin-left: 7px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.06); color: var(--muted); vertical-align: 1px; }
+.lp-d.pos { color: var(--pos); background: var(--pos-soft); }
+.lp-d.neg { color: var(--neg); background: var(--neg-soft); }

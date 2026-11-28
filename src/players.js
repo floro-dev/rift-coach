@@ -6,6 +6,8 @@
 // wenn die Namen ohnehin im Ladebildschirm stehen.
 
 const TTL = 10 * 60 * 1000;          // Profil-Daten so lange wiederverwenden
+const RETRY = 15 * 1000;              // fehlgeschlagener Match-Verlauf: so bald erneut versuchen
+const MAX_TRIES = 8;
 const HISTORY = 50;                   // so viele letzte Spiele auswerten
 const SR_MODES = new Set(['CLASSIC']);
 const RANKED_QUEUES = new Set([420, 440]);
@@ -232,7 +234,7 @@ class PlayerService {
   get(puuid) {
     if (!puuid) return null;
     const e = this.cache.get(puuid);
-    if (!e || this.now() - e.at > TTL) this.enqueue(puuid);
+    if (!e || this.now() - e.at > (e.data?.historyFailed && (e.tries || 0) < MAX_TRIES ? RETRY : TTL)) this.enqueue(puuid);
     return e ? e.data : undefined;
   }
 
@@ -256,26 +258,34 @@ class PlayerService {
   }
 
   async load(puuid) {
-    const get = (p) => this.lcu.get(p).catch(() => null);
+    // Im Ladebildschirm ist der Client stark ausgelastet: der Match-Verlauf braucht dann oft länger als 4 s.
+    // Ein Fehler heißt nicht "privat" (den gibt es in LoL nicht), sondern: später erneut versuchen.
+    const get = (p, opts) => this.lcu.get(p, opts).catch(() => undefined);
+    const prev = this.cache.get(puuid);
     const [summoner, ranked, history, mastery] = await Promise.all([
       get(`/lol-summoner/v2/summoners/puuid/${puuid}`),
       get(`/lol-ranked/v1/ranked-stats/${puuid}`),
-      get(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${HISTORY - 1}`),
+      get(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${HISTORY - 1}`, { timeout: 15000 }),
       get(`/lol-champion-mastery/v1/${puuid}/champion-mastery`),
     ]);
+    const old = prev?.data;
     const masteryMap = {};
     for (const m of Array.isArray(mastery) ? mastery : []) masteryMap[m.championId] = { level: m.championLevel, points: m.championPoints };
+    const failed = history === undefined;
     const data = {
-      gameName: summoner?.gameName || null,
-      tagLine: summoner?.tagLine || null,
-      level: summoner?.summonerLevel ?? null,
-      icon: summoner?.profileIconId ?? null,
-      rank: summarizeRank(ranked),
-      games: history ? parseHistory(history, puuid) : null,
-      mastery: mastery ? masteryMap : null,
-      historyHidden: history == null,
+      gameName: summoner?.gameName || old?.gameName || null,
+      tagLine: summoner?.tagLine || old?.tagLine || null,
+      level: summoner?.summonerLevel ?? old?.level ?? null,
+      icon: summoner?.profileIconId ?? old?.icon ?? null,
+      rank: ranked !== undefined ? summarizeRank(ranked) : old?.rank ?? summarizeRank(null),
+      games: history ? parseHistory(history, puuid) : failed ? old?.games ?? null : null,
+      mastery: mastery ? masteryMap : old?.mastery ?? null,
+      historyFailed: failed && !old?.games,
+      historyHidden: false,
     };
-    this.cache.set(puuid, { at: this.now(), data });
+    data.historyHidden = !data.games && !data.historyFailed;
+    const tries = data.historyFailed ? (prev?.tries || 0) + 1 : 0;
+    this.cache.set(puuid, { at: this.now(), data, tries });
     this.onUpdate?.();
   }
 }
@@ -304,6 +314,7 @@ function playerView({ puuid, gameName, tagLine, championId, team, pos, isMe }, d
     mastery: m,
     tags: champTags(history, m, championId),
     historyHidden: data.historyHidden,
+    historyFailed: data.historyFailed,
   };
 }
 
@@ -412,6 +423,7 @@ function profileView(puuid, data, { champs, items, version, now = Date.now() }) 
     icon: data.icon != null && version ? `https://ddragon.leagueoflegends.com/cdn/${version}/img/profileicon/${data.icon}.png` : null,
     rank: data.rank,
     historyHidden: data.historyHidden,
+    historyFailed: data.historyFailed,
     queues,
     totalGames: games.length,
     masteryTop,

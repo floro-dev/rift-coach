@@ -58,7 +58,7 @@ class DiskCache {
 // Beim ersten Start mit dem neuen Namen werden die noch gültigen Daten übernommen, Reste alter Versionen
 // gelöscht. Chromiums eigene Dateien (Cache_Data …) bleiben unberührt.
 const DATA_DIR = 'coach-data';
-const KEEP = [/^stats$/, /^pros$/, /^lolpros$/, /^opgg$/, /^champions-en$/, /^static\d*-[\d.]+\.json$/, /^traits\d*-[\d.]+\.json$/];
+const KEEP = [/^stats$/, /^pros$/, /^lolpros$/, /^opgg$/, /^champions-en\d*$/, /^static\d*-[\d.]+\.json$/, /^traits\d*-[\d.]+\.json$/];
 const OBSOLETE = [/^lolalytics$/, /^champions$/, /^champions\.json$/];
 // Cache-Schlüssel alter Formate, die keine Version mehr liest
 const OBSOLETE_KEYS = { stats: /^lola_.*_(list|build|build2|vs)_/, lolpros: /^pro_/ };

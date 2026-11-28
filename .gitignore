@@ -27,3 +27,9 @@ desktop.ini
 # Bilder für das README
 !docs/images/*.png
 !build/icon.png
+
+# Video-Projekt (Blender-Datei, Renderings)
+video/*.blend
+video/*.blend1
+video/render/
+video/assets/

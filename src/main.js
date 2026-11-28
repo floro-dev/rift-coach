@@ -9,6 +9,8 @@ const { championView } = require('./champion');
 const { Lolalytics, TIERS, OTP_TIER, tierLabel, validTier, REGIONS, validRegion, regionLabel } = require('./lolalytics');
 const { Pros } = require('./pros');
 const { PlayerService, playerView, profileView, mergePeak, applyOpgg, rankFromOpgg } = require('./players');
+const { collectKnown, matchPlayers } = require('./suggest');
+const { LpTracker } = require('./lp');
 const { RecapService, recapView } = require('./recap');
 const { LolPros, serverOf } = require('./lolpros');
 const { OpGG, allTimePeak, regionFromTag, REGION_LIST } = require('./opgg');
@@ -39,9 +41,11 @@ const lcu = new LcuClient({ mock: MOCK, getLeaguePath: () => config.get().league
 const players = new PlayerService({ lcu });
 players.onUpdate = () => { scheduleRerender(); sendPlayer(); };
 const recaps = new RecapService({ lcu });
+let lpTrack = new LpTracker(); // Datei folgt in initData (Datenordner)
 recaps.onUpdate = () => sendRecap();
 const GRADES = ['', 'S+', 'S', 'S-', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-'];
 const END_PHASES = new Set(['PreEndOfGame', 'EndOfGame', 'WaitingForStats']);
+const PLAYERS_UNTIL = 90; // Sekunden Spielzeit: so lange bleibt der Spieler-Tab nach dem Ladebildschirm vorne
 
 const state = {
   static: null,      // { version, patch, prevPatch, champs, runes, offline? }
@@ -97,6 +101,9 @@ function createWindow() {
 async function initData() {
   cacheDir = prepareDataDir(app.getPath('userData'));
   state.static = await loadStatic(cacheDir);
+  if (!lpTrack.file) lpTrack = new LpTracker({ file: path.join(cacheDir, 'lp-history.json') });
+  state.tips = null;
+  send('tips', tipIndex());
   if (!lola) {
     const slugOf = (id) => state.static.champs[id]?.slug || null;
     lola = new Lolalytics({ cache: new DiskCache(path.join(cacheDir, 'stats')), slugOf, tier: config.get().tier, region: config.get().region });
@@ -113,6 +120,23 @@ async function initData() {
   loadTraits(cacheDir, state.static.patch, state.static.champs)
     .then((t) => { state.traits = t; })
     .catch(() => {});
+}
+
+// Hover-Fenster: offizielle Beschreibungen, nach Icon-Adresse (so findet die Oberfläche sie an jedem Bild)
+function tipIndex() {
+  if (state.tips) return state.tips;
+  const st = state.static;
+  if (!st) return null;
+  const tips = {};
+  for (const it of Object.values(st.items || {})) {
+    if (!it.tip || tips[it.icon]) continue;
+    tips[it.icon] = { kind: 'Item', name: it.name, gold: it.gold || null, stats: it.tip.stats, text: it.tip.text || it.tip.plain };
+  }
+  for (const p of Object.values(st.runes?.perks || {})) if (p.tip) tips[p.icon] = { kind: 'Rune', name: p.name, text: p.tip };
+  for (const s of st.runes?.styles || []) tips[s.icon] = { kind: 'Rune tree', name: s.name, text: s.tip || '' };
+  for (const s of Object.values(st.spells || {})) if (s.tip) tips[s.icon] = { kind: 'Summoner spell', name: s.name, cd: s.tip.cd, text: s.tip.text };
+  state.tips = tips;
+  return tips;
 }
 
 async function checkPatch() {
@@ -331,6 +355,7 @@ function selectView(session, { inGame = false } = {}) {
     role: config.get().role === 'all' ? 'auto' : config.get().role,
     pickable: state.pickable,
     mastery: config.get().useMastery ? state.mastery : null,
+    laneOpponentId: state.laneOpponent?.key === sessionKey(session) ? state.laneOpponent.id : null,
   });
   if (result.position) state.lastPosition = result.position;
   const runes = runesFor(result, D);
@@ -347,7 +372,8 @@ function selectView(session, { inGame = false } = {}) {
     view.phase = 'IN_GAME';
     view.myAction = null;
     view.timeLeft = 0;
-    view.loadingScreen = !state.gameLoaded; // Ladebildschirm: Spieler-Tab, danach Spielplan
+    view.loadingScreen = !state.gameLoaded;
+    view.playersFirst = !state.gameLoaded || state.gameTime < PLAYERS_UNTIL; // Spieler-Tab vorne, danach Spielplan
   }
   return view;
 }
@@ -356,6 +382,10 @@ function selectView(session, { inGame = false } = {}) {
 // selbst wenn die App während des Spiels neu gestartet wird.
 function sessionFile() {
   return path.join(app.getPath('userData'), 'last-champ-select.json');
+}
+// Gleiche Champ Select / gleiches Spiel? (für den selbst gewählten Lane-Gegner)
+function sessionKey(s) {
+  return s?.gameId || s?.__gameId || null;
 }
 function rememberSession(session) {
   state.lastSession = session;
@@ -499,7 +529,7 @@ function sessionFromFlow(g) {
   const pos = (p) => String(p.selectedPosition || '').toLowerCase().replace('none', '');
   const conv = (list, off) => list.map((p, i) => ({ cellId: off + i, championId: p.championId || 0, championPickIntent: 0, assignedPosition: pos(p), puuid: p.puuid }));
   const myTeam = conv(mine, 0);
-  return { __fromGame: true, myTeam, theirTeam: conv(theirs, 5), localPlayerCellId: myTeam.find((m) => m.puuid === mePuuid).cellId, actions: [], bans: { myTeamBans: [], theirTeamBans: [] }, timer: { phase: 'FINALIZATION' } };
+  return { __fromGame: true, __gameId: g.gameId || null, myTeam, theirTeam: conv(theirs, 5), localPlayerCellId: myTeam.find((m) => m.puuid === mePuuid).cellId, actions: [], bans: { myTeamBans: [], theirTeamBans: [] }, timer: { phase: 'FINALIZATION' } };
 }
 
 // ---------- Spielersuche ----------
@@ -513,6 +543,7 @@ function playerPageView() {
   const v = profileView(pp.puuid, players.get(pp.puuid), { champs: state.static.champs, items: state.static.items, version: state.static.version });
   v.query = pp.query;
   v.isMe = Boolean(state.me && state.me.puuid === pp.puuid);
+  if (v.isMe) for (const q of v.queues || []) for (const g of q.recent) { const h = lpTrack.get(g.gameId); if (h) g.lp = h.delta; }
   if (v.riotId && lolpros) {
     const [gn, tl] = v.riotId.split('#');
     v.pro = lolpros.get(gn, tl, serverOf(state.region || 'EUW')) || null;
@@ -543,6 +574,42 @@ function globalPlayerView(pp) {
   return { ...base, data: { rank, seasons: og.solo?.seasons || [], flexSeasons: og.flex?.seasons || [], url: og.url }, pro: pro || null };
 }
 
+// Vorschläge beim Tippen (nur Spieler, die der Client kennt)
+const known = { at: 0, list: [], loading: null };
+const iconOf = new Map(); // puuid -> Profilbild-ID
+async function knownPlayers() {
+  if (Date.now() - known.at < 60 * 1000) return known.list;
+  if (known.loading) return known.loading;
+  known.loading = (async () => {
+    const get = (p) => lcu.get(p).catch(() => null);
+    const [friends, recent] = lcu.creds ? await Promise.all([get('/lol-chat/v1/friends'), get('/lol-match-history/v1/recently-played-summoners')]) : [null, null];
+    const cached = [...players.cache.entries()].map(([puuid, e]) => ({ puuid, gameName: e.data?.gameName, tagLine: e.data?.tagLine, icon: e.data?.icon }));
+    const me = state.me ? { puuid: state.me.puuid, gameName: state.me.gameName, tagLine: state.me.tagLine, icon: state.me.profileIconId } : null;
+    known.list = collectKnown({ me, friends: Array.isArray(friends) ? friends : [], recent: Array.isArray(recent) ? recent : [], cached });
+    known.at = Date.now();
+    known.loading = null;
+    return known.list;
+  })();
+  return known.loading;
+}
+async function suggestPlayers(q) {
+  const hits = matchPlayers(await knownPlayers(), q, 6);
+  // fehlende Profilbilder nachladen (lokal, schnell)
+  await Promise.all(hits.filter((h) => h.icon == null && h.puuid).map(async (h) => {
+    if (!iconOf.has(h.puuid)) {
+      const s = await lcu.get(`/lol-summoner/v2/summoners/puuid/${h.puuid}`).catch(() => null);
+      iconOf.set(h.puuid, s?.profileIconId ?? null);
+    }
+    h.icon = iconOf.get(h.puuid);
+  }));
+  const v = state.static?.version;
+  const SRC = { you: 'You', friend: 'Friend', recent: 'Played with recently', seen: 'From a recent game' };
+  return hits.map((h) => ({
+    puuid: h.puuid, riotId: `${h.gameName}#${h.tagLine}`, note: SRC[h.source],
+    icon: h.icon != null && v ? `https://ddragon.leagueoflegends.com/cdn/${v}/img/profileicon/${h.icon}.png` : null,
+  }));
+}
+
 async function lookupPlayer(query) {
   const q = String(query || '').trim();
   const [gameName, tagLine] = q.split('#').map((x) => x && x.trim());
@@ -556,12 +623,12 @@ async function lookupPlayer(query) {
   }
   delete state.lastSent.player;
   sendPlayer();
-  if (!gameName || !tagLine) {
-    state.playerOpen.error = 'Enter the full Riot ID with tag, e.g. Name#EUW.';
-    return sendPlayer();
-  }
   if (!lcu.creds) {
     state.playerOpen.error = 'The League client must be running for player lookups.';
+    return sendPlayer();
+  }
+  if (!gameName || !tagLine) {
+    state.playerOpen.error = 'Enter the full Riot ID with tag, e.g. Name#EUW.';
     return sendPlayer();
   }
   const tries = [
@@ -601,7 +668,8 @@ function lastGameSummary() {
     const me = v.state === 'ok' && v.hasMe ? v.teams[0].players.find((p) => p.isMe) : null;
     if (me) state.lastGame = { gameId: lg.gameId, win: v.win, champ: me.champ, kda: `${me.k}/${me.d}/${me.a}`, at: v.at, queue: v.queue, duration: v.duration };
   } catch {}
-  return state.lastGame;
+  const h = state.lastGame && lpTrack.get(state.lastGame.gameId);
+  return state.lastGame && h ? { ...state.lastGame, lp: h.delta } : state.lastGame;
 }
 
 function sendRecap() {
@@ -707,14 +775,21 @@ async function tick() {
         const flow = await lcu.get('/lol-gameflow/v1/session').catch(() => null);
         state.inGameSession = recallSession(flow?.gameData?.gameId || null);
         state.inGameFlow = flow?.gameData || null;
+        // eigener Rang vor dem Spiel (für LP +/- im Match-Verlauf)
+        const qid = flow?.gameData?.queue?.id;
+        if (flow?.gameData?.gameId && (qid === 420 || qid === 440)) {
+          lcu.get('/lol-ranked/v1/current-ranked-stats').then((st) => lpTrack.start(flow.gameData.gameId, qid, st)).catch(() => {});
+        }
         state.gameLoaded = false;
+        state.gameTime = 0;
         state.recapOpen = null;
       }
       if (!state.inGameSession && state.inGameFlow) state.inGameSession = sessionFromFlow(state.inGameFlow);
-      // Ladebildschirm vorbei, sobald das Spiel eine Spielzeit meldet
-      if (!state.gameLoaded && phase !== 'GameStart') {
+      // Ladebildschirm vorbei, sobald das Spiel eine Spielzeit meldet.
+      // Der Spieler-Tab bleibt danach noch bis PLAYERS_UNTIL Spielzeit vorne (Zeit zum Analysieren).
+      if (state.gameTime < PLAYERS_UNTIL && phase !== 'GameStart') {
         const t = await lcu.liveGameTime();
-        if (t != null && t > 0) state.gameLoaded = true;
+        if (t != null && t > 0) { state.gameLoaded = true; state.gameTime = t; }
       }
       setStatus(state.gameLoaded ? 'In game' : 'Loading screen', 'live');
       if (state.inGameSession) {
@@ -742,6 +817,13 @@ async function tick() {
           sendRecap();
         }
       } else state.endChecked = false;
+      // neuer Rang nach dem Spiel: höchstens alle 5 s nachsehen, bis er da ist
+      if (lpTrack.pending() && Date.now() - (state.lpCheckedAt || 0) > 5000) {
+        state.lpCheckedAt = Date.now();
+        lcu.get('/lol-ranked/v1/current-ranked-stats').then((st) => {
+          if (lpTrack.settle(st) && !lpTrack.pending()) { players.cache.delete(state.me?.puuid); delete state.lastSent.player; sendPlayer(); scheduleRerender(); }
+        }).catch(() => {});
+      }
       const names = { None: 'Client connected', Lobby: 'In lobby', Matchmaking: 'In queue', ReadyCheck: 'Match found', InProgress: 'In game', EndOfGame: 'Game over' };
       setStatus(names[phase] || 'Client connected', 'connected');
       state.view = 'idle';
@@ -792,6 +874,8 @@ ipcMain.handle('open-champion', (_e, id, pos) => {
 ipcMain.handle('close-champion', () => { state.champView = null; });
 
 ipcMain.handle('lookup-player', (_e, query) => { lookupPlayer(query); });
+ipcMain.handle('suggest-players', (_e, q) => suggestPlayers(String(q || '')).catch(() => []));
+ipcMain.handle('get-me', () => (state.me?.puuid ? { puuid: state.me.puuid, label: `${state.me.gameName || ''}#${state.me.tagLine || ''}` } : null));
 ipcMain.handle('open-player', (_e, puuid, label) => {
   state.playerOpen = { query: label || '', puuid: String(puuid) };
   delete state.lastSent.player;
@@ -860,6 +944,14 @@ ipcMain.handle('set-role', (_e, role) => {
   rerender();
   return r;
 });
+// Lane-Gegner selbst festlegen (null = wieder automatisch schätzen)
+ipcMain.handle('set-lane-opponent', (_e, id) => {
+  const session = state.view === 'game' ? state.inGameSession : state.lastSession;
+  state.laneOpponent = id ? { id: Number(id), key: sessionKey(session) } : null;
+  rerender();
+  return true;
+});
+ipcMain.handle('get-tips', () => tipIndex());
 ipcMain.handle('refresh-data', async () => {
   await checkPatch();
   lola?.forceRefresh();

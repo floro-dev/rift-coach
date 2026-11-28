@@ -363,13 +363,28 @@ function route(url) {
   }
   if (p === '/liveclientdata/gamestats') {
     const t = sec - 5 - SELECT_LEN - LOADING_LEN;
-    return phase === 'InProgress' && t > 0 ? { gameTime: t * 30, gameMode: 'CLASSIC' } : undefined;
+    return phase === 'InProgress' && t > 0 ? { gameTime: t * 6, gameMode: 'CLASSIC' } : undefined;
   }
   if (p === '/lol-champion-mastery/v1/local-player/champion-mastery') {
     return [[C.Syndra, 7, 420000], [C.Ahri, 6, 160000], [C.Zed, 5, 60000], [C.Lux, 4, 25000]]
       .map(([championId, championLevel, championPoints]) => ({ championId, championLevel, championPoints }));
   }
-  if (p === '/lol-summoner/v1/current-summoner') return { puuid: 'mock-p2', gameName: 'You', tagLine: 'EUW', summonerLevel: 156 };
+  if (p === '/lol-ranked/v1/current-ranked-stats') {
+    // nach jedem Mock-Spiel ändern sich Spiele und LP (für die LP-Anzeige), abwechselnd Sieg und Niederlage
+    const done = Math.max(0, Math.floor((Date.now() - cycleStart) / 1000 / CYCLE - (5 + SELECT_LEN + GAME_LEN) / CYCLE) + 1);
+    let lp = 44;
+    for (let i = 0; i < done; i++) lp += i % 2 ? -17 : 21;
+    const r = ranked('mock-p2');
+    r.queues[0] = { ...r.queues[0], leaguePoints: Math.max(0, Math.min(99, lp)), wins: 37 + Math.ceil(done / 2), losses: 31 + Math.floor(done / 2) };
+    return r;
+  }
+  if (p === '/lol-chat/v1/friends') {
+    return PLAYERS.filter((x) => x.puuid !== 'mock-p2').slice(0, 6).map((x) => ({ puuid: x.puuid, gameName: x.name, gameTag: x.tag, icon: 3000 + x.level % 100 }));
+  }
+  if (p === '/lol-match-history/v1/recently-played-summoners') {
+    return OTHERS.map((n, i) => ({ puuid: `mock-o${i}`, gameName: n, tagLine: 'EUW', gameCreationDate: new Date(Date.now() - i * 3600e3).toISOString() }));
+  }
+  if (p === '/lol-summoner/v1/current-summoner') return { puuid: 'mock-p2', gameName: 'You', tagLine: 'EUW', summonerLevel: 156, profileIconId: 4568 };
   if (p === '/riotclient/region-locale') return { region: 'EUW', locale: 'en_GB' };
   if ((m = p.match(/^\/lol-summoner\/v2\/summoners\/puuid\/(.+)$/))) {
     const pl = byPuuid[m[1]];

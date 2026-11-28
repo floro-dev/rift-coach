@@ -23,23 +23,26 @@ small bonus, never enough to turn a bad pick into a good one.
 ### A game plan for your lane
 Who wins early, mid and late, and why: range, mobility, crowd control, durability. Plus what to do in each phase and
 which lanes on your team are strong early. Stays visible during the game.
+Wrong guess who you'll face? Hover an enemy and click **vs me?** to set your lane opponent yourself.
 
 <img src="docs/images/gameplan.png" alt="Matchup game plan" width="860">
 
 ### Runes and spells in one click
 Most played and highest win rate pages for your champion and role, from all players, one-tricks or pros.
 **Import runes & spells** sets the page and your summoner spells in the client. Flash stays on the key you use.
+Hover any item, rune, summoner spell or ability for Riot's official description.
 
 ### Know who you're playing with
-In the loading screen Rift Coach switches to **Players**: rank, peak rank, win rate, today's record, mains,
+In the loading screen Rift Coach switches to **Players** and stays there until 1:30 into the game: rank, peak rank, win rate, today's record, mains,
 one-trick or first time on their champion, and a heads-up when a pro or semi-pro is in your game.
 Ranked champ select stays anonymous, as Riot intends.
 
 <img src="docs/images/players.png" alt="Player analysis in the loading screen" width="860">
 
 ### Player lookup
-Type `Name#Tag` in the search. Win rate, KDA and best champions per queue (Solo/Duo, Flex, Normals, ARAM, Arena),
-roles, mastery and the last games.
+Start typing a name: friends and players from your recent games show up with tag and profile icon, any other player
+by `Name#Tag`. **My profile** opens your own. Win rate, KDA and best champions per queue (Solo/Duo, Flex, Normals, ARAM,
+Arena), roles, mastery and the last games, with LP won or lost for ranked games played while Rift Coach was running.
 
 <img src="docs/images/profile.png" alt="Player profile" width="860">
 

@@ -47,12 +47,12 @@ class LcuClient {
     return Boolean(this.creds);
   }
 
-  get(apiPath) {
-    return this.request('GET', apiPath);
+  get(apiPath, opts) {
+    return this.request('GET', apiPath, undefined, opts);
   }
 
   // Schreibzugriffe (nur für Runen- und Zauber-Import auf ausdrücklichen Klick)
-  request(method, apiPath, body) {
+  request(method, apiPath, body, { timeout = 4000 } = {}) {
     if (!this.creds) return Promise.reject(new Error('not connected'));
     const { port, password, protocol } = this.creds;
     const lib = protocol === 'https' ? https : http;
@@ -70,7 +70,7 @@ class LcuClient {
             Accept: 'application/json',
             ...(data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}),
           },
-          timeout: 4000,
+          timeout,
         },
         (res) => {
           let text = '';
