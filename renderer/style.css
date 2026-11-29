@@ -1210,3 +1210,25 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
 .pb-items .arrow { color: var(--faint); font-size: 13px; }
 .pb-skills img { width: 28px; height: 28px; border-radius: 7px; }
 .pb-skills b { margin-left: -2px; font-family: var(--display); font-size: 12px; color: var(--muted); }
+
+/* Champion-Seite, Kopf: die Werte behalten immer Platz; Name und Chips brechen um. Wird der Bereich schmal,
+   rutschen die Werte unter den Namen (statt zusammengedrückt zu werden). */
+.cp-main { container-type: inline-size; overflow-x: hidden; }
+.cp-hero { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+.cp-id { min-width: 0; }
+.cp-id > div { min-width: 0; }
+.cp-stats .stat { min-width: 0; }
+@container (max-width: 760px) {
+  .cp-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .cp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 420px) {
+  .cp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.cp-chips > * { white-space: nowrap; }
+@container (max-width: 560px) {
+  .cp-id { align-items: flex-start; gap: 14px; }
+  .cp-id img { width: 64px; height: 64px; border-radius: 17px; }
+  .cp-name { font-size: 26px; }
+}
+.cp-chips > .chip, .cp-chips > .pool-btn { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
