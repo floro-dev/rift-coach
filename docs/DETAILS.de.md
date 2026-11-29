@@ -22,6 +22,8 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
 - **Spielplan:** dein Champion gegen deinen Lane-Gegner. Wer gewinnt die frühe Phase, die Mitte, das
   späte Spiel? Warum (Reichweite, Mobilität, Kontrolle, Robustheit, Skalierung)? Und wie spielst du
   deshalb Früh, Mitte und Spät? Dazu jede Lane mit "früh stark / früh schwach", für Jungler mit Gank-Zielen.
+  Oben die Zeile **Your build** (Runen, Zauber, Start, Core, Skills) mit dem Umschalter **Meta | Deeper**:
+  Deeper ersetzt Core durch eine Zeile pro Build-Schritt, gerechnet gegen die echten Gegner (siehe Deeper Item Thinking).
 - **Runen & Build:** für den Champion, den du gerade ausgewählt hast, aus drei Quellen:
   - **Statistik** – gewählter Rang: meistgespielte Runen und die mit der höchsten Winrate, dazu Start-Items,
     Kern-Build und Optionen für Item 4–6 mit Winrate und Spielzahl.
@@ -68,8 +70,10 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   - pro Champion Rating, Winrate, **Blind safety** (nach Pickrate gewichteter Schnitt gegen die 12 häufigsten Picks der
     Lane, in bereinigten Winrate-Punkten) sowie „Strong vs“ und „Weak vs“,
   - die 12 häufigsten Picks der Lane mit der besten Antwort aus dem Pool (gut ab 50,8 % bereinigt),
-  - Vorschläge: Blind Pick zum Start, zweiter Blind Pick mit anderem Spielstil, Champions, die die Lücken schließen,
+  - Vorschläge: zuerst **Champions you already play** (eigene Mastery ab 30k Punkten, auf der Lane gewertet; schwächere
+    mit Hinweis), dann Blind Pick zum Start, zweiter Blind Pick mit anderem Spielstil, Champions, die die Lücken schließen,
     und bei reinem AD- oder AP-Pool die fehlende Schadensart.
+  Mit der Einstellung „Factor in my champion mastery“ bekommen alle Vorschläge einen kleinen Mastery-Bonus (höchstens +0,9).
   Matchups kommen aus den Builds der häufigen Gegner (lolalytics); wie in der Pick-Bewertung wird jede Winrate mit
   n / (n + 600) Richtung 50 % gezogen.
 - **Eigene Ergebnisse in der Bewertung** (Einstellung, standardmäßig an): Bilanz auf dem Champion in den letzten Spielen auf
@@ -77,7 +81,8 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   3:7 = −1,5, ab 3 Spielen, höchstens ±1,5. Auf der Pick-Karte als Chip "You 7W 3L · +1,5".
 - **Gewichte der Bewertung:** In den Einstellungen je ein Regler (0–200 %) für Counter, Synergy, Meta, Balance, Mastery
   und eigene Ergebnisse. 100 % = Standard.
-- **Coach:** Die letzten 20 eigenen Spiele auf Summoner's Rift (Ranked, Normal, Quickplay, Clash; ohne Remakes), je
+- **Coach:** Die letzten bis zu 30 eigenen Ranked-Spiele (Solo/Duo und Flex, ohne Remakes; aus den letzten 50 Spielen,
+  die der Client liefert), gesamt und pro Lane umschaltbar (Standard: die Lane mit den meisten Spielen), je
   Spiel einmal Match und Timeline aus dem Client geladen und in `coach-data/coach-games.json` gemerkt. Verglichen wird
   mit dem Lane-Gegner (gleicher Rang): Gold bei 15, CS bei 10, Vision; dazu Tode vor Minute 15, Tode pro Spiel,
   Kill-Beteiligung und Schadensanteil (Ziel je nach Rolle des Spiels), Siege mit 1,5k+ Gold Vorsprung bzw. Rückstand
@@ -119,6 +124,7 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   - Fortgeschrittene Tipps aus den Zahlen statt Grundlagen: Schneeball-Abhängigkeit (Winrate mit/ohne First Blood),
     unterschätzte Schlüsselrunen, Items, Zauber und Skill-Reihenfolgen (nur bei signifikantem Unterschied),
     frühe Käufe, die mit Siegen einhergehen. Riots Grundlagen-Tipps sind eingeklappt.
+  - **Deeper Item Thinking** (bisher 10 Magier und 7 Assassinen): zwei Items eines Build-Schritts rechnerisch verglichen, siehe unten.
 - **Layout anpassen:** Button mit den vier Kacheln oben rechts. Widgets am Griff ziehen (auch in andere Spalten),
   ausblenden oder mit "Reset" zurücksetzen. Die Anordnung wird gespeichert.
 
@@ -243,11 +249,80 @@ src/suggest.js       Vorschläge der Spielersuche (Freunde, zuletzt mitgespielt)
 src/lp.js            LP-Gewinn/-Verlust pro eigenem Ranked-Spiel
 src/pool.js          Champion-Pool: Abdeckung der häufigen Gegner und Vorschläge
 src/coach.js         Coach: Stärken und Schwächen über die letzten Spiele
+src/theorycraft/     Deeper Item Thinking: Spieldaten, Formeln, Kampf-Simulation, Item-Vergleich, Texte
 src/lolpros.js       Profi-Erkennung über lolpros.gg
 src/recap.js         Rückblick nach dem Spiel
 src/opgg.js          Saison-Historie und Bilanz von op.gg
 renderer/            Oberfläche
 ```
+
+## Deeper Item Thinking
+
+Rechnet Items nach, statt nur Winrates zu zeigen. Auf der Champion-Seite als eigenes Widget (verschiebbar wie die anderen).
+
+- **Panel:** Build-Schritt wählen (1./2./3. Item, nur Schritte mit mindestens zwei Optionen), Level (9/11/13/16; Standard
+  9, 11 oder 13 je nach Schritt), Item A gegen Item B, mit ⇄ tauschen, unter „compare with“ die dritte Option als B.
+  Darunter ein Satz als Fazit, neun Szenario-Karten (Schaden A gegen B, Vorsprung in %, ✓ = Ziel stirbt),
+  Kill-Schwellen des vollen Combos, Gold, „wins when …“ für beide Items und Warnungen.
+- **Was mitgerechnet wird:** die meistgebauten Items der Schritte davor, Schuhe nur wenn sie laut Statistik meist vor dem
+  verglichenen Item fertig sind, Keystone, Scorch und Adaptive-Force-Splitter der Runenseite aus „Runen & Build“,
+  Skill-Ränge aus der Fähigkeiten-Priorität. Die Fußzeile nennt Level, Items davor, Runen, Patch und Annahmen.
+- **Texte** (`explain.js`): feste Vorlagen statt Sprachmodell, jede Zahl im Text steht so im Vergleich. Fazit „A ist fast
+  überall stärker“ ab 7 von 9 Szenarien (und nicht schlechter bei den Kill-Schwellen), sonst situativ nach Burst/Poke,
+  Teamfights und langen Kämpfen.
+- **Grenzen:** Items ohne modelliertes Passiv zählen nur mit ihren Werten und bekommen einen Hinweis; nicht modellierte
+  Keystones (z. B. Conqueror) fallen weg, auch mit Hinweis. Die Spieldaten lädt die App im Hintergrund (`service.js`),
+  bis dahin zeigt das Panel einen Platzhalter.
+- **Champ Select und Spielplan:** In „Your build“ schaltet **Meta | Deeper** um (wird gemerkt). Deeper zeigt pro
+  Build-Schritt das meistgebaute gegen das zweithäufigste Item, das empfohlene fett und hervorgehoben, dazu eine Zeile:
+  größte Vorsprünge (Poke, All-in), welche Gegner der volle Combo allein tötet, und der Teamfight (2 Rotationen gegen
+  alle bekannten Gegner). Empfohlen wird nach Szenario-Siegen, Kills (×2) und Teamfight (×2), bei knappem Ergebnis
+  „Both are fine“. Klick auf die Zeile öffnet die Champion-Seite mit genau diesem Vergleich.
+- **Gegnerprofile** (`enemies.js`): Leben, Magieresistenz und Rüstung aus den Grundwerten des Champions (Data Dragon) auf
+  deinem Level, plus Lebens-Splitter und eine grobe Item-Schätzung nach Klasse (pro Item: Tank +400 HP/+20 MR/+30 Rüstung,
+  Fighter +300/+10/+15, Support +150/+5/+5, Magier +60 HP/+5 Rüstung, Assassine +30 HP, Schütze nichts). Gegner haben so viele Items wie du nach dem Kauf.
+  Sind die Gegner noch unbekannt, steht dort das allgemeine Fazit aus den festen Szenarien.
+- **Hover-Fenster:** Items aus den Deeper-Zeilen bekommen im Spielplan und im Runen-Panel eine Zeile
+  „vs Blackfire Torch: +28% poke, +12% all-in, ±0% teamfights“.
+
+- **Daten:** CommunityDragon-Spieldateien des Patches (Fähigkeiten mit Werten pro Rang und Riots Formeln, Item-Konstanten).
+  Data Dragon enthält diese Zahlen nicht mehr; nur fehlende Abklingzeiten (z. B. Lux Q) kommen aus Data Dragon.
+  Dazu die Grundwerte des Champions (AD, Rüstung, Leben pro Level) und ältere „Effect Amounts“ (z. B. Kha'Zix).
+  Pro Patch verkleinert unter `coach-data/theorycraft/` gespeichert.
+- **Formeln** (`calc.js`): wertet Riots Rechenbausteine aus (auch uneinheitlich geschriebene Namen wie `rAPCoefficient`);
+  unbekannte Bausteine werfen einen Fehler statt 0. Auch Werte des Ziels (Zeds Passiv: % max. Leben) und Verweise auf Unterformeln.
+- **Item-Modelle** (`items.js`): Luden's Echo (6 Echos, übrige mit 20 % aufs Hauptziel, 12 s), Blackfire Torch (Brand 3 s,
+  +4 % AP pro brennendem Champion), Stormsurge (25 % max. HP in 2,5 s -> Squall nach 2 s), Shadowflame (+20 % unter 40 % HP),
+  Liandry's (Brand 2 % max. HP/s, bis +6 % Schaden im Kampf), Malignance (+20 Haste auf R, Bodenbrand und −10 MR nach R),
+  Night Harvester (125 + 15 % AP pro Champion, 30 s), Riftmaker (bis +8 % Schaden, AP aus Bonus-Leben),
+  Archangel's/Seraph's (AP aus Bonus-Mana), Rocketbelt (Aktive zum Combo-Start). Reine Werte: Rabadon (+30 % AP), Void Staff
+  und Cryptbloom (% Durchdringung), Sorcerer's Shoes, Zhonya's, Morello, Rylai's, Banshee's, Cosmic Drive.
+  Assassinen: Lich Bane (Spellblade nach jeder Fähigkeit, 1,5 s), Voltaic Cyclosword (Energized: 8 % aktuelles Leben und
+  +15 Lethality, einmal pro Kampf), Bastionbreaker (True-Schaden auf Fähigkeiten, 20 s), Lord Dominik's (bis +15 % nach
+  Bonus-Leben), The Collector (Exekution unter 5 %), Duskblade (bis +16 % auf Fähigkeiten nach fehlendem Leben), Black Cleaver
+  (−6 % Rüstung pro Stapel), Profane Hydra (Aktive zum Start, Cleave), Opportunity (+11 Lethality), Prowler's Claw (10 %
+  aktuelles Leben aus dem Busch). Reine Werte: Youmuu's, Eclipse, Serylda's, Serpent's Fang, Axiom Arc, Hubris, Edge of Night.
+  Das Verhalten steht im Code, alle Zahlen kommen aus den Spieldaten.
+- **Runen** (`runes.js`): Electrocute, Arcane Comet (Distanz-Bonus als Annahme, Standard halbe Reichweite), Dark Harvest
+  (Seelen als Annahme), First Strike, Scorch, Adaptive-Force-Splitter. Electrocute, Comet und Dark Harvest skalieren auch mit
+  Bonus-AD und machen adaptiven Schaden (physisch bei mehr Bonus-AD als AP); bei AD-Champions gibt ein Splitter 5,4 AD. Die Zahlen stehen nur im Beschreibungstext von
+  `perks.json` und werden per Muster gelesen; passt ein Text nicht mehr, gilt die Rune als nicht modelliert.
+- **Simulation** (`sim.js`): Zeitachse mit Rotationen, Pausen (0/6/12 s), mehreren Zielen, Bränden, Schaden über Zeit,
+  Mehrfachtreffern mit Steigerung (Xerath R), Exekutionen (Veigar R), % max. Leben (Malzahar R) und verzögerten Treffern;
+  Abklingzeiten mit Ability Haste, Magieresistenz nach Durchdringung und MR-Senkung. Ziele können verletzt starten.
+  Die Trainingspuppe hat 1700 max. HP für Effekte nach % Leben, stirbt aber nie. Annahme: jede Fähigkeit trifft.
+  Physischer Schaden mit Rüstung: erst %-Rüstungsdurchdringung, dann Lethality als feste Durchdringung (1 Lethality = 1 Rüstung,
+  steht in den Annahmen). Auto-Attacks (100 % AD) nur, wo das Combo-Skript sie nennt, mit On-Hit-Effekten. Dazu Markierungen
+  (Zed R), Isolation (Kha'Zix Q nur gegen ein Ziel), Schaden pro weiterem Ziel (Diana R), % max. Leben (Evelynn E),
+  %-MR-Senkung (Evelynn W) und Krit unter einer Lebensschwelle (Evelynn R).
+- **Vergleich** (`compare.js`): neun Szenarien (Poke, Ultimate allein, voller Combo, 1–3 Rotationen mit Pausen, 2 und 4 Ziele),
+  Kill-Schwellen gegen Squishy (1500 HP/30 MR/60 Rüstung), Bruiser (1700/50/90), Tank (2500/90/150); bei AD-Champions zeigt
+  die App Rüstung statt MR, Gold und Schaden pro 1000 Gold, „Wins when“, Warnungen.
+- **Geprüft** gegen zwei Community-Vergleiche: Luden's gegen Blackfire (gleiche Gewinner in allen sechs Szenarien) und
+  Stormsurge gegen Shadowflame (Stormsurge vorn bei einer großen Schadensinstanz und knapp im Combo, Shadowflame-Krit ≈ 25 Schaden).
+- **Champions bisher:** Magier Syndra, Orianna, Ahri, Lux, Viktor, Veigar, Annie, Xerath, Vex, Malzahar; Assassinen Zed, Talon,
+  Kha'Zix (physisch) und LeBlanc, Diana, Evelynn, Akali (magisch, mit Auto-Attacks) (Combo-Skripte mit
+  Reihenfolge, Treffern und Annahmen in `combos.js`; Skill-Ränge pro Level aus der Priorität, z. B. Q > W > E).
 
 ## Hinweise
 

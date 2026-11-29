@@ -1,0 +1,277 @@
+{
+ "patch": "16.23",
+ "champion": "Lux",
+ "Q": {
+  "key": "LuxLightBinding",
+  "cooldown": [
+   0,
+   10,
+   10,
+   10,
+   10,
+   10
+  ],
+  "values": {
+   "BaseDamage": [
+    40,
+    80,
+    120,
+    160,
+    200,
+    240,
+    280
+   ],
+   "APRatio": [
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75
+   ],
+   "RootDuration": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  "calcs": {
+   "TotalDamageTT": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  },
+  "cooldownSource": "ddragon"
+ },
+ "W": {
+  "key": "LuxPrismaticWave",
+  "cooldown": [
+   12,
+   12,
+   11.5,
+   11,
+   10.5,
+   10,
+   9.5
+  ],
+  "values": {
+   "BaseShieldAmount": [
+    25,
+    40,
+    55,
+    70,
+    85,
+    100,
+    115
+   ],
+   "APRatio": [
+    0.4000000059604645,
+    0.4000000059604645,
+    0.4000000059604645,
+    0.4000000059604645,
+    0.4000000059604645,
+    0.4000000059604645,
+    0.4000000059604645
+   ],
+   "ShieldDuration": [
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5
+   ]
+  },
+  "calcs": {
+   "TotalShieldTT": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseShieldAmount",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "E": {
+  "key": "LuxLightStrikeKugel",
+  "cooldown": [
+   10,
+   10,
+   9.5,
+   9,
+   8.5,
+   8,
+   8
+  ],
+  "values": {
+   "VisionRadius": [
+    650,
+    650,
+    650,
+    650,
+    650,
+    650,
+    650
+   ],
+   "SlowLingerDuration": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "SlowPercent": [
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50
+   ],
+   "SlowZoneDuration": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "BaseDamage": [
+    20,
+    65,
+    115,
+    165,
+    215,
+    265,
+    315
+   ]
+  },
+  "calcs": {
+   "TotalDamageTT": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.800000011920929,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{ee9714e4}": {
+    "mMultiplier": {
+     "mNumber": -0.009999999776482582,
+     "__type": "NumberCalculationPart"
+    },
+    "mFormulaParts": [
+     {
+      "mDataValue": "SlowPercent",
+      "__type": "NamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "R": {
+  "key": "LuxR",
+  "cooldown": [
+   60,
+   60,
+   50,
+   40,
+   40,
+   40,
+   30
+  ],
+  "values": {
+   "Damage": [
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800
+   ],
+   "ResetPercent": [
+    0.20000000298023224,
+    0.30000001192092896,
+    0.4000000059604645,
+    0.5,
+    0.6000000238418579,
+    0.699999988079071,
+    0.800000011920929
+   ],
+   "ResetAssistWindow": [
+    1.75,
+    1.75,
+    1.75,
+    1.75,
+    1.75,
+    1.75,
+    1.75
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "Damage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 1.2000000476837158,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "passive": {
+  "key": "LuxIlluminatingFraulein",
+  "cooldown": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "values": {},
+  "calcs": {}
+ }
+}

@@ -1,0 +1,441 @@
+{
+ "patch": "16.23",
+ "champion": "Xerath",
+ "Q": {
+  "key": "XerathArcanopulseChargeUp",
+  "cooldown": [
+   10,
+   9,
+   8,
+   7,
+   6,
+   5,
+   5
+  ],
+  "values": {
+   "BaseDamage": [
+    30,
+    70,
+    110,
+    150,
+    190,
+    230,
+    270
+   ],
+   "ChargeTime": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "RectangleWidth": [
+    145,
+    145,
+    145,
+    145,
+    145,
+    145,
+    145
+   ],
+   "ManaRefundFail": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "StartingSelfSlow": [
+    -0.20000000298023224,
+    -0.20000000298023224,
+    -0.20000000298023224,
+    -0.20000000298023224,
+    -0.20000000298023224,
+    -0.20000000298023224,
+    -0.20000000298023224
+   ],
+   "RampingSlow": [
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612
+   ],
+   "StartRangePercent": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "RangeGrowthMult": [
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5
+   ]
+  },
+  "calcs": {
+   "TooltipTotalDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.8999999761581421,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "W": {
+  "key": "XerathArcaneBarrage2",
+  "cooldown": [
+   15,
+   14,
+   13,
+   12,
+   11,
+   10,
+   9
+  ],
+  "values": {
+   "BaseDamage": [
+    15,
+    50,
+    85,
+    120,
+    155,
+    190,
+    225
+   ],
+   "SweetSpotMultiplier": [
+    1.6670000553131104,
+    1.6670000553131104,
+    1.6670000553131104,
+    1.6670000553131104,
+    1.6670000553131104,
+    1.6670000553131104,
+    1.6670000553131104
+   ],
+   "SlowAmount": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "SweetSpotSlowAmount": [
+    0.550000011920929,
+    0.6000000238418579,
+    0.6499999761581421,
+    0.699999988079071,
+    0.75,
+    0.800000011920929,
+    0.8500000238418579
+   ],
+   "MultiplicativeSlowDecayRate": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929
+   ],
+   "SlowDuration": [
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5
+   ],
+   "DamageDelay": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.6499999761581421,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "SweetSpotTotalDamage": {
+    "mMultiplier": {
+     "mDataValue": "SweetSpotMultiplier",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "mModifiedGameCalculation": "TotalDamage",
+    "__type": "GameCalculationModified"
+   }
+  }
+ },
+ "E": {
+  "key": "XerathMageSpear",
+  "cooldown": [
+   13.5,
+   13,
+   12.5,
+   12,
+   11.5,
+   11,
+   11
+  ],
+  "values": {
+   "MinStunDuration": [
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75
+   ],
+   "MaxStunDuration": [
+    2.25,
+    2.25,
+    2.25,
+    2.25,
+    2.25,
+    2.25,
+    2.25
+   ],
+   "BaseDamage": [
+    40,
+    70,
+    100,
+    130,
+    160,
+    190,
+    220
+   ],
+   "Range": [
+    1125,
+    1125,
+    1125,
+    1125,
+    1125,
+    1125,
+    1125
+   ],
+   "StunScaling_RoughAverageWillBeThisNumber_Every100RangeForTheAdditionalStun_AddedTo_5_": [
+    0.17000000178813934,
+    0.17000000178813934,
+    0.17000000178813934,
+    0.17000000178813934,
+    0.17000000178813934,
+    0.17000000178813934,
+    0.17000000178813934
+   ]
+  },
+  "calcs": {
+   "TooltipTotalDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.44999998807907104,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "R": {
+  "key": "XerathLocusOfPower2",
+  "cooldown": [
+   130,
+   130,
+   115,
+   100,
+   130,
+   130,
+   130
+  ],
+  "values": {
+   "RampBaseDamage": [
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45
+   ],
+   "BaseDamage": [
+    120,
+    170,
+    220,
+    270,
+    320,
+    370,
+    420
+   ],
+   "Duration": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "NumberOfShots": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "AoESize": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+   ],
+   "CDPerShot": [
+    0.6000000238418579,
+    0.6000000238418579,
+    0.6000000238418579,
+    0.6000000238418579,
+    0.6000000238418579,
+    0.6000000238418579,
+    0.6000000238418579
+   ],
+   "FailCastRefund": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "calcs": {
+   "TooltipTotalDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.44999998807907104,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "RampDamageCalc": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "RampBaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.05000000074505806,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "passive": {
+  "key": "XerathAscended2",
+  "cooldown": null,
+  "values": {
+   "CooldownKillRefund": [
+    3.5,
+    3.5,
+    3.5,
+    3.5,
+    3.5,
+    3.5,
+    3.5
+   ]
+  },
+  "calcs": {
+   "MinionManaRestoreTT": {
+    "mFormulaParts": [
+     {
+      "mLevel1Value": 30,
+      "mInitialBonusPerLevel": 3,
+      "mBreakpoints": [
+       {
+        "mLevel": 4,
+        "mBonusPerLevelAtAndAfter": 6,
+        "__type": "Breakpoint"
+       },
+       {
+        "mLevel": 7,
+        "mBonusPerLevelAtAndAfter": 9,
+        "__type": "Breakpoint"
+       },
+       {
+        "mLevel": 11,
+        "mBonusPerLevelAtAndAfter": 12,
+        "__type": "Breakpoint"
+       },
+       {
+        "mLevel": 16,
+        "mBonusPerLevelAtAndAfter": 15,
+        "__type": "Breakpoint"
+       }
+      ],
+      "__type": "ByCharLevelBreakpointsCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "ChampionManaRestoreTT": {
+    "mMultiplier": {
+     "mNumber": 2,
+     "__type": "NumberCalculationPart"
+    },
+    "mModifiedGameCalculation": "MinionManaRestoreTT",
+    "__type": "GameCalculationModified"
+   }
+  }
+ }
+}

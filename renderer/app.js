@@ -64,6 +64,7 @@ const ui = {
   ppQueue: (() => { try { return localStorage.getItem('ppQueue') || 'solo'; } catch { return 'solo'; } })(),
   overlay: null,
   sort: loadSort(),     // Sortierung der Tier-Liste
+  buildMode: (() => { try { return localStorage.getItem('planBuildMode') === 'deeper' ? 'deeper' : 'meta'; } catch { return 'meta'; } })(), // Build-Zeile: Meta oder Deeper
   idle: null,
 };
 function loadSort() {
@@ -405,6 +406,7 @@ function renderLastGame(g) {
 const lpBadge = (lp) => (lp == null ? '' : `<span class="lp-d ${lp > 0 ? 'pos' : lp < 0 ? 'neg' : ''}" title="League points from this game (tracked by Rift Coach)">${lp > 0 ? '+' : lp < 0 ? '−' : '±'}${Math.abs(lp)} LP</span>`);
 
 const TIPS = new Map();
+const DEEP_NOTES = new Map(); // Icon -> Mini-Zeile aus Deeper Item Thinking ("vs Blackfire Torch: +28% poke, …")
 function addTip(icon, tip) { if (icon) TIPS.set(icon, tip); }
 function loadTips(t) { if (t) for (const [k, v] of Object.entries(t)) if (!TIPS.has(k) || !TIPS.get(k).kind?.startsWith('Ability')) TIPS.set(k, v); }
 api.onTips(loadTips);
@@ -447,7 +449,9 @@ document.addEventListener('mouseover', (e) => {
   tipFor = img;
   // was vorher im Browser-Tooltip stand (z. B. Siegquote), bleibt als Zeile erhalten
   const note = [img.dataset.title, holder?.dataset.title].find((x) => x && x !== t.name && !/^[QWER]: |^Passive: /.test(x));
-  tipEl.innerHTML = tipHtml(t) + (note ? `<div class="gt-note">${esc(note)}</div>` : '');
+  // nur im Spielplan und im Runen-Panel der Champ Select: dort geht es um denselben Champion und dieselben Gegner
+  const deep = img.closest('#plan, #rune-panel') ? DEEP_NOTES.get(img.getAttribute('src')) : null;
+  tipEl.innerHTML = tipHtml(t) + (deep ? `<div class="gt-deep"><span>Deeper</span>${esc(deep)}</div>` : '') + (note ? `<div class="gt-note">${esc(note)}</div>` : '');
   tipEl.classList.add('on');
   placeTip();
 });
@@ -688,6 +692,25 @@ $('pick-scope').addEventListener('click', (e) => {
 
 // "Import runes" im Spielplan: derselbe Import wie im Runen-Panel rechts
 $('plan').addEventListener('click', (e) => {
+  // Meta | Deeper in der Build-Zeile
+  const mode = e.target.closest('[data-pb-mode]');
+  if (mode) {
+    ui.buildMode = mode.dataset.pbMode === 'deeper' ? 'deeper' : 'meta';
+    try { localStorage.setItem('planBuildMode', ui.buildMode); } catch {}
+    if (ui.select) renderPlan(ui.select);
+    return;
+  }
+  // Deeper-Zeile: Champion-Seite mit diesem Vergleich öffnen
+  const row = e.target.closest('[data-deep-open]');
+  if (row) {
+    const d = ui.select?.deepMatch;
+    const r = d?.rows?.find((x) => x.slot === Number(row.dataset.deepOpen));
+    if (!r) return;
+    openChampion(d.champId, d.pos);
+    api.deepSelect({ slot: r.slot, a: r.a.id, b: r.b.id, level: r.level });
+    setTimeout(() => $('cp-deep')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400);
+    return;
+  }
   if (!e.target.closest('[data-plan-import]')) return;
   const btn = $('rune-panel').querySelector('button[data-import]');
   if (btn) btn.click();
@@ -732,6 +755,26 @@ function laneRows(lanes, myPos) {
   </div>`).join('');
 }
 
+// Deeper-Zeilen im Spielplan: pro Build-Schritt eine Zeile gegen die echten Gegner, Klick öffnet den ganzen Vergleich
+function deepRowsHtml(d) {
+  if (d.state === 'loading') return '<div class="pb-deep"><div class="pb-dhead muted small">Calculating item maths for this match …</div><div class="skeleton"></div></div>';
+  const head = d.enemiesKnown
+    ? `vs ${esc(d.team)} · calculated from their base stats and estimated items`
+    : 'Enemies not known yet: standard fight scenarios';
+  const img = (o, win) => `<img class="item ${win ? 'win' : ''}" src="${esc(o.icon)}" alt="${esc(o.name)}">`;
+  const rows = d.rows.map((x) => {
+    const pick = x.pick ? x[x.pick] : null;
+    const partial = [x.a, x.b].filter((o) => o.model === 'partial').map((o) => o.name);
+    const warn = partial.length ? ` <span class="pb-dwarn" title="The item's passive is not in the calculation yet, only its stats">${esc(partial.join(', '))}: passive not counted</span>` : '';
+    return `<button class="pb-drow press" data-deep-open="${x.slot}" title="Open the full comparison">
+      <span class="lbl">${esc(x.label)}</span>
+      <span class="pb-dpair">${img(x.a, x.pick === 'a')}<span class="vs">vs</span>${img(x.b, x.pick === 'b')}</span>
+      <span class="pb-dtext"><b class="${pick ? '' : 'muted'}">${pick ? esc(pick.name) : 'Both are fine'}</b> <span>${esc(x.text)}</span>${warn}</span>
+    </button>`;
+  }).join('');
+  return `<div class="pb-deep"><div class="pb-dhead small"><span class="dt-badge">calculated</span><span class="muted">${head}</span></div>${rows}</div>`;
+}
+
 // Kompakte Build-Zeile oben im Spielplan: Runen, Zauber, Start, Core, Skills – ohne die Champion-Seite zu öffnen.
 // Gleiche Quelle und Variante wie das Runen-Panel rechts.
 function planBuildHtml(v) {
@@ -751,7 +794,14 @@ function planBuildHtml(v) {
   if (sp?.length) cols.push(`<div class="pb-col"><span class="lbl">Spells</span><div class="pb-items">${sp.map((s) => `<img class="spell" src="${esc(s.icon)}" alt="${esc(s.name)}" title="${esc(s.name)}">`).join('')}</div></div>`);
   const b = x.build;
   if (b?.start) cols.push(`<div class="pb-col"><span class="lbl">Start</span><div class="pb-items">${b.start.items.map(item).join('')}</div></div>`);
-  if (b?.core) cols.push(`<div class="pb-col"><span class="lbl">Core</span><div class="pb-items">${b.core.items.map((it, i) => `${i ? '<span class="arrow">›</span>' : ''}${item(it, i)}`).join('')}</div></div>`);
+  // Deeper Item Thinking gegen die echten Gegner: ersetzt im Modus "Deeper" die Core-Spalte
+  const d = v.deepMatch && v.deepMatch.champId === r.champ.id ? v.deepMatch : null;
+  const deepOn = d && ['ok', 'loading'].includes(d.state);
+  const deeper = deepOn && ui.buildMode === 'deeper';
+  DEEP_NOTES.clear();
+  if (d?.state === 'ok') for (const row of d.rows) { DEEP_NOTES.set(row.a.icon, row.tips.a); DEEP_NOTES.set(row.b.icon, row.tips.b); }
+  if (deeper) { /* Core steht unten als Deeper-Zeilen */ }
+  else if (b?.core) cols.push(`<div class="pb-col"><span class="lbl">Core</span><div class="pb-items">${b.core.items.map((it, i) => `${i ? '<span class="arrow">›</span>' : ''}${item(it, i)}`).join('')}</div></div>`);
   else if (source === 'pro' && r.popularItems?.length) cols.push(`<div class="pb-col"><span class="lbl">Popular items</span><div class="pb-items">${r.popularItems.slice(0, 5).map(item).join('')}</div></div>`);
   const sk = v.skills;
   if (sk?.priority?.length) {
@@ -760,10 +810,12 @@ function planBuildHtml(v) {
   }
   if (!cols.length) return '';
   const meta = source === 'pro' ? 'pro players' : `${esc(x.label)} · ${num(x.wr)}% win rate`;
+  const toggle = deepOn ? `<span class="pb-mode" title="Meta: most built items. Deeper: item maths against this enemy team.">${['meta', 'deeper'].map((m) => `<button class="press ${ui.buildMode === m ? 'on' : ''}" data-pb-mode="${m}">${m === 'meta' ? 'Meta' : 'Deeper'}</button>`).join('')}</span>` : '';
   return `<div class="plan-build">
       <div class="pb-head"><b>Your build</b><span class="muted small">${esc(r.champ.name)} · ${meta}</span>
-        ${x.page && !v.inGame ? `<button class="mini-btn press" data-plan-import title="Imports the rune page (and summoner spells) shown on the right">Import runes</button>` : ''}</div>
+        <span class="pb-tools">${toggle}${x.page && !v.inGame ? `<button class="mini-btn press" data-plan-import title="Imports the rune page (and summoner spells) shown on the right">Import runes</button>` : ''}</span></div>
       <div class="pb-grid">${cols.join('')}</div>
+      ${deeper ? deepRowsHtml(d) : ''}
     </div>`;
 }
 
@@ -1087,6 +1139,94 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
   openChampion(el.dataset.champ, el.dataset.pos || null);
 }, true);
+
+// ---------- Deeper Item Thinking (Champion-Seite) ----------
+// Zwei Items eines Build-Schritts rechnerisch vergleichen: Szenario-Karten, Kill-Schwellen, Gold, "Wins when".
+
+const DT_SHORT = {
+  poke: 'Poke', instance_r: 'Ultimate alone', combo_1t: 'Full combo', rot1_2t: '1 rotation · 2 targets',
+  rot3_2t_break0: '3 rotations · no break', rot3_2t_break6: '3 rotations · 6 s breaks', rot3_2t_break12: '3 rotations · 12 s breaks',
+  rot1_4t: '1 rotation · 4 targets', rot2_4t: '2 rotations · 4 targets',
+};
+let deepView = null;
+
+function dtItem(o, side) {
+  if (!o) return '';
+  return `<span class="dt-item ${side}">${o.icon ? `<img src="${esc(o.icon)}" alt="">` : ''}<span><b>${esc(o.name)}</b><small>${o.gold ? `${int(o.gold)} gold` : ''}${o.minute ? ` · ~min ${Math.round(o.minute)}` : ''}</small></span></span>`;
+}
+
+function renderDeep(d) {
+  deepView = d;
+  const el = $('cp-deep');
+  const head = '<div class="panel-head"><h2>Deeper Item Thinking</h2><span class="dt-badge" title="Damage calculated from game data in fight scenarios, not from win rates">calculated</span></div>';
+  if (!d) return paint(el, '');
+  if (d.state === 'unsupported') {
+    return paint(el, `${head}<p class="muted small">Item maths in fight scenarios is available for ${esc(d.supportedChampions.join(', '))} so far. More champions follow.</p>`);
+  }
+  if (d.state === 'no-options') return paint(el, `${head}<p class="muted small">No item choice with enough games in this lane to compare.</p>`);
+  if (d.state === 'error') return paint(el, `${head}<p class="muted small">Could not calculate this comparison. (${esc(d.message || '')})</p>`);
+  const slot = d.slots?.find((s) => s.index === d.selection?.slot);
+  const controls = d.slots ? `<div class="dt-controls">
+      <nav class="seg" id="dt-slots"><span class="thumb"></span>${d.slots.map((s) => `<button class="press ${s.index === d.selection.slot ? 'active' : ''}" data-dt-slot="${s.index}">${esc(s.label)}</button>`).join('')}</nav>
+      <span class="dt-levels"><span class="muted small">Level</span>${d.levels.map((lv) => `<button class="press ${lv === d.selection.level ? 'on' : ''}" data-dt-level="${lv}">${lv}</button>`).join('')}</span>
+    </div>` : '';
+  if (d.state === 'loading') return paint(el, `${head}${controls}<div class="skeleton"></div><p class="muted small">Loading game data for this patch …</p>`);
+  if (d.state !== 'ok') return paint(el, `${head}${controls}<p class="muted small">Game data for this comparison is not available right now.</p>`);
+
+  const r = d.result;
+  const ex = d.explanation;
+  const opt = (id) => slot.options.find((o) => o.id === id);
+  const A = opt(d.selection.a);
+  const B = opt(d.selection.b);
+  const others = slot.options.filter((o) => o.id !== A.id && o.id !== B.id);
+  const pick = `<div class="dt-pick">${dtItem(A, 'a')}<button class="dt-swap press" data-dt-swap title="Swap">⇄</button>${dtItem(B, 'b')}
+      ${others.length ? `<span class="dt-others"><span class="muted small">compare with</span>${others.map((o) => `<button class="press" data-dt-b="${o.id}" title="${esc(o.name)}">${o.icon ? `<img src="${esc(o.icon)}" alt="">` : esc(o.name)}</button>`).join('')}</span>` : ''}</div>`;
+  // AD-Champions: Rüstung statt Magieresistenz anzeigen
+  const resOf = (x) => (r.damageProfile === 'physical' ? `${x.armor} armor` : `${x.mr} MR`);
+  const cards = r.scenarios.map((s, i) => {
+    const max = Math.max(s.damage.a, s.damage.b, 1);
+    const killMark = (k) => (k ? '<span class="dt-kill" title="Kills the target">✓</span>' : '');
+    return `<div class="dt-card ${s.winner === 'tie' ? 'tie' : `win-${s.winner}`}" style="--i:${i}" title="${esc(s.label)}${s.target?.hp ? ` · target ${s.target.hp} HP, ${resOf(s.target)}` : ` · training dummy, ${resOf(s.target)}`}">
+      <div class="dt-top"><div class="dt-l">${esc(DT_SHORT[s.key] || s.label)}</div><div class="dt-w">${s.winner === 'tie' ? 'even' : `+${num(s.damage.diffPct, s.damage.diffPct >= 10 ? 0 : 1)}%`}</div></div>
+      <div class="dt-bars"><i class="a" data-w="${((s.damage.a / max) * 100).toFixed(1)}"></i><i class="b" data-w="${((s.damage.b / max) * 100).toFixed(1)}"></i></div>
+      <div class="dt-n"><b class="a">${int(s.damage.a)}${s.kill ? killMark(s.kill.a) : ''}</b><b class="b">${int(s.damage.b)}${s.kill ? killMark(s.kill.b) : ''}</b></div>
+    </div>`;
+  }).join('');
+  const bp = r.breakpoints.map((b) => `<span class="dt-bp ${b.comboKillsA && b.comboKillsB ? 'both' : b.comboKillsA || b.comboKillsB ? 'one' : 'none'}" title="${esc(ex.breakpoints.find((x) => x.profile === b.profile)?.text || '')}">
+      <b>${esc(b.label)}</b><small>${int(b.hp)} HP · ${resOf(b)}</small>
+      <span class="dt-ks"><i class="a ${b.comboKillsA ? 'on' : ''}">${b.comboKillsA ? '✓' : '✗'}</i><i class="b ${b.comboKillsB ? 'on' : ''}">${b.comboKillsB ? '✓' : '✗'}</i></span></span>`).join('');
+  const wins = (side, list) => `<div class="dt-win ${side}"><div class="dt-wh">${esc(side === 'a' ? A.name : B.name)} wins when …</div>${list.length ? list.map((t) => `<div>${esc(t)}</div>`).join('') : '<div class="muted">no scenario here</div>'}</div>`;
+  const runes = d.runes
+    ? [d.runes.keystoneInfo ? d.runes.keystoneInfo.name : null, d.runes.shards ? `${d.runes.shards}× Adaptive Force` : null, d.runes.secondary?.length ? 'Scorch' : null].filter(Boolean).join(', ')
+    : '';
+  const before = d.baseItemsInfo?.length ? `items before: ${d.baseItemsInfo.map((x) => x.name).join(', ')}` : 'no items before';
+  paint($('cp-deep'), `${head}${controls}${pick}
+    <div class="dt-head">${esc(ex.headline)}</div>
+    <div class="dt-grid">${cards}</div>
+    <div class="dt-sec">Kill thresholds · full combo</div>
+    <div class="dt-bps">${bp}</div>
+    ${ex.gold.length ? `<div class="dt-gold">${ex.gold.map((g) => `<span>${esc(g)}</span>`).join('')}</div>` : ''}
+    <div class="dt-wins">${wins('a', ex.winsWhen.a)}${wins('b', ex.winsWhen.b)}</div>
+    ${ex.warnings.length ? `<div class="dt-warn">${ex.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}</div>` : ''}
+    <p class="footnote">Level ${d.selection.level}, ${esc(before)}${runes ? `, runes: ${esc(runes)}` : ''}. Patch ${esc(r.patch || '')} game data. Assumes ${esc(r.context.assumptions.join(', '))}.</p>`);
+  requestAnimationFrame(() => { const sg = $('dt-slots'); if (sg) syncThumb(sg, false); });
+}
+
+$('cp-deep').addEventListener('click', (e) => {
+  const d = deepView;
+  if (!d?.selection) return;
+  const sel = { ...d.selection };
+  const slotBtn = e.target.closest('[data-dt-slot]');
+  const lvBtn = e.target.closest('[data-dt-level]');
+  const bBtn = e.target.closest('[data-dt-b]');
+  if (slotBtn) { sel.slot = Number(slotBtn.dataset.dtSlot); delete sel.a; delete sel.b; delete sel.level; }
+  else if (lvBtn) sel.level = Number(lvBtn.dataset.dtLevel);
+  else if (bBtn) sel.b = Number(bBtn.dataset.dtB);
+  else if (e.target.closest('[data-dt-swap]')) [sel.a, sel.b] = [sel.b, sel.a];
+  else return;
+  api.deepSelect(sel);
+});
+
 $('cp-back').addEventListener('click', closeChampion);
 $('cp-hero').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pool-toggle]');
@@ -1347,6 +1487,7 @@ function renderChampPage(v) {
     }).join('');
   }
   paint($('cp-build'), build);
+  renderDeep(v.deep);
 
   // Skills und Zauber
   const sk = v.skills;
@@ -1521,8 +1662,17 @@ function coachCard(m, i) {
     ${m.text ? `<p>${esc(m.text)}</p>` : ''}
   </div>`;
 }
-function renderCoach(v) {
-  if (!v) return;
+let coachData = null;
+try { ui.coachRole = localStorage.getItem('coachRole') || null; } catch { ui.coachRole = null; }
+function renderCoach(data) {
+  if (!data) return;
+  coachData = data;
+  if (data.state !== 'ok') return renderCoachView(data, null);
+  // gewählte Lane, sonst die Hauptrolle (die meisten Spiele)
+  const key = data.views[ui.coachRole] ? ui.coachRole : data.views[data.mainRole] ? data.mainRole : 'all';
+  renderCoachView({ ...data.views[key], progress: data.progress }, data, key);
+}
+function renderCoachView(v, data, roleKey) {
   const el = $('coach');
   if (v.state === 'no-client') return paint(el, '<div class="empty-state"><strong>League client not connected</strong>Start the League client: the coach reads your last games from it.</div>');
   if (v.state === 'loading') {
@@ -1530,12 +1680,16 @@ function renderCoach(v) {
       <div class="coach-progress"><span class="track"><i data-w="${v.total ? Math.round((v.done / v.total) * 100) : 5}"></i></span><small>${v.done || 0} of ${v.total || '…'} games</small></div>
       <div class="skeleton"></div><div class="skeleton"></div>`);
   }
-  if (v.state === 'empty') return paint(el, '<div class="empty-state"><strong>No Summoner\'s Rift games yet</strong>Play a few Ranked or Normal games and the coach can show your strengths and weaknesses.</div>');
+  if (v.state === 'empty') return paint(el, '<div class="empty-state"><strong>No ranked games yet</strong>The coach uses Ranked Solo/Duo and Flex games only. Play a few and it can show your strengths and weaknesses.</div>');
   const t = v.tiles;
   const goldTxt = t.gold15 == null ? '–' : `${t.gold15 > 0 ? '+' : t.gold15 < 0 ? '−' : '±'}${int(Math.abs(t.gold15))}`;
   const pending = v.progress && v.progress.done < v.progress.total;
-  const head = `<div class="coach-head"><h1>Coach</h1>
-      <p class="lead">Your last ${v.games} games on Summoner's Rift (Ranked, Normal, Quickplay), compared with your lane opponents. They play at your rank, so there is no need for outside averages.${v.mainRoleName ? ` Main role: <b>${esc(v.mainRoleName)}</b>.` : ''}</p>
+  const roleSeg = data && data.roles.length > 1
+    ? `<nav class="seg coach-roles" id="coach-roles"><span class="thumb"></span>${data.roles.map((r) => `<button class="press ${r.key === roleKey ? 'active' : ''}" data-coach-role="${r.key}">${esc(r.name)} <small>${r.games}</small></button>`).join('')}</nav>`
+    : '';
+  const head = `<div class="coach-head"><h1>Coach${v.roleName ? ` · ${esc(v.roleName)}` : ''}</h1>
+      <p class="lead">${v.roleName ? `Your last ${v.games} ranked games as ${esc(v.roleName)}` : `Your last ${v.games} ranked games`} (Solo/Duo and Flex), compared with your lane opponents. They play at your rank, so there is no need for outside averages.${!v.roleName && v.mainRoleName ? ` Main role: <b>${esc(v.mainRoleName)}</b>.` : ''}</p>
+      ${roleSeg}
       ${pending ? `<div class="coach-progress"><span class="track"><i data-w="${Math.round((v.progress.done / v.progress.total) * 100)}"></i></span><small>analyzing ${v.progress.done} of ${v.progress.total} games …</small></div>` : ''}</div>`;
   const tiles = `<div class="coach-tiles">
       <div class="ct"><span class="k">Record</span><b class="${v.wr >= 50 ? 'pos' : 'neg'}">${v.wr}%</b><small>${v.wins}W ${v.games - v.wins}L</small></div>
@@ -1564,8 +1718,16 @@ function renderCoach(v) {
         <span class="cg-t">${esc(relTime(g.at) || '')}</span>
       </div>`).join('')}</div>`;
   paint(el, `${head}${tiles}${cols}<div class="coach-grid"><div>${all}${champs}</div><div>${recent}</div></div>
-    <p class="footnote">From the League client: match data and timelines of your last games, remakes not counted. Ratings need at least 4 games with data. Targets for kill participation and damage share depend on the role of each game.</p>`);
+    <p class="footnote">From the League client: match data and timelines of your last ranked games (Solo/Duo and Flex), remakes not counted. Ratings need at least 4 games with data. Targets for kill participation and damage share depend on the role of each game.</p>`);
+  requestAnimationFrame(() => { const sg = $('coach-roles'); if (sg) syncThumb(sg, false); });
 }
+$('coach').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-coach-role]');
+  if (!b || !coachData) return;
+  ui.coachRole = b.dataset.coachRole;
+  try { localStorage.setItem('coachRole', ui.coachRole); } catch {}
+  renderCoach(coachData);
+});
 api.onCoach(renderCoach);
 $('btn-coach').addEventListener('click', () => {
   if (ui.overlay === 'coach') return;
@@ -1585,6 +1747,7 @@ function syncPoolRoles() {
 function poolChamp(c, size, pos) {
   return portrait(c, size).replace('data-champ=', `data-pos="${esc(pos)}" data-champ=`);
 }
+const masteryChip = (m) => (m ? `<span class="mchip on" title="Your mastery">M${m.level} · ${m.points >= 1000 ? `${Math.round(m.points / 1000)}k` : m.points}</span>` : '');
 const miniList = (list, pos) => list.map((x) => `<span class="pv" title="${esc(x.champ.name)}: ${num(x.wr)}%">${poolChamp(x.champ, 28, pos)}<small>${num(x.wr, 0)}%</small></span>`).join('');
 
 function renderPool(v) {
@@ -1604,7 +1767,7 @@ function renderPool(v) {
     ? `<div class="pm-grid">${v.members.map((m, i) => `<div class="pm-card ${GRADE_CLASS[m.gradeLabel] || ''}" style="--i:${i}">
         <button class="pm-rm press" data-pool-rm="${m.id}" title="Remove from pool" aria-label="Remove ${esc(m.champ.name)}">×</button>
         <div class="pm-top">${poolChamp(m.champ, 44, pos)}<div class="pm-id"><b>${esc(m.champ.name)}</b>
-          <span class="ml">${m.gradeLabel ? `<span class="grade ${GRADE_CLASS[m.gradeLabel] || ''}">${esc(m.gradeLabel)}</span>` : ''}<span>${num(m.wr)}% win rate</span>${m.ranked ? '' : '<span class="warn-t">rarely played here</span>'}</span></div></div>
+          <span class="ml">${m.gradeLabel ? `<span class="grade ${GRADE_CLASS[m.gradeLabel] || ''}">${esc(m.gradeLabel)}</span>` : ''}<span>${num(m.wr)}% win rate</span>${masteryChip(m.mastery)}${m.ranked ? '' : '<span class="warn-t">rarely played here</span>'}</span></div></div>
         <div class="pm-safe" title="Average result against the ${v.threats.length} most common ${esc(v.posName)} picks, weighted by pick rate (adjusted win rate points)">Blind safety <b class="${tone(m.safety)}">${signed(m.safety)}</b>${m.worst ? `<span class="muted"> · weakest vs ${esc(m.worst.champ.name)} ${num(m.worst.wr)}%</span>` : ''}</div>
         ${m.strongVs.length ? `<div class="pm-vs"><span class="k pos">Strong vs</span>${miniList(m.strongVs, pos)}</div>` : ''}
         ${m.weakVs.length ? `<div class="pm-vs"><span class="k neg">Weak vs</span>${miniList(m.weakVs, pos)}</div>` : ''}
@@ -1625,14 +1788,14 @@ function renderPool(v) {
   const groups = v.groups.length
     ? v.groups.map((g) => `<div class="panel"><div class="panel-head"><h2>${esc(g.title)}</h2></div><p class="muted small pg-text">${esc(g.text)}</p>
         <div class="ps-grid">${g.items.map((x, i) => `<div class="ps-card" style="--i:${i}">${poolChamp(x.champ, 44, pos)}
-          <div class="ps-main"><b>${esc(x.champ.name)}</b><span class="ml">${x.gradeLabel ? `<span class="grade ${GRADE_CLASS[x.gradeLabel] || ''}">${esc(x.gradeLabel)}</span>` : ''}<span>${num(x.wr)}%</span></span>
+          <div class="ps-main"><b>${esc(x.champ.name)}</b><span class="ml">${x.gradeLabel ? `<span class="grade ${GRADE_CLASS[x.gradeLabel] || ''}">${esc(x.gradeLabel)}</span>` : ''}<span>${num(x.wr)}%</span>${masteryChip(x.mastery)}</span>
             <small>${esc(x.reason || '')}</small>${x.covers?.length ? `<span class="ps-covers">${x.covers.slice(0, 4).map((c) => poolChamp(c.champ, 28, pos)).join('')}</span>` : ''}</div>
           <button class="ps-add press" data-pool-add="${x.id}" ${full ? 'disabled' : ''} title="Add ${esc(x.champ.name)} to your ${esc(v.posName)} pool">+ Add</button>
         </div>`).join('')}</div></div>`).join('')
     : v.members.length ? `<div class="panel"><div class="panel-head"><h2>Suggestions</h2></div><p class="muted small">${v.loading ? 'Matchup data is still loading …' : `Your pool has an answer to the common ${esc(v.posName)} picks. Nothing to add right now.`}</p></div>` : '';
 
   paint($('pool'), `${members}<div class="pool-grid"><div>${groups}</div><div>${threats}</div></div>
-    <p class="footnote">${esc(v.data.tier)} · Patch ${esc(v.data.patch)}. Matchup win rates are adjusted toward 50% when there are few games, like in the pick rating. "Good answer" = at least ${num(50.8)}% after adjustment.${v.loading ? ' Some matchup data is still loading.' : ''}</p>`);
+    <p class="footnote">${esc(v.data.tier)} · Patch ${esc(v.data.patch)}. Matchup win rates are adjusted toward 50% when there are few games, like in the pick rating. "Good answer" = at least ${num(50.8)}% after adjustment.${v.usesMastery ? ' Suggestions include a small bonus for your champion mastery (setting "Factor in my champion mastery").' : ''}${v.loading ? ' Some matchup data is still loading.' : ''}</p>`);
 }
 api.onPool(renderPool);
 

@@ -27,11 +27,21 @@ Who wins early, mid and late, and why, with what to do in each phase. Your build
 <tr>
 <td width="50%" valign="top">
 <h3>Your champion pool</h3>
-Save the champions you play per role. In champ select they are rated first. The pool page shows which of the 12 most common picks in your lane you answer well, each champion's blind-pick safety, and suggestions that close the gaps.<br><br><img src="docs/images/pool.png" alt="Champion pool with coverage and suggestions" width="100%">
+Save the champions you play per role. In champ select they are rated first. The pool page shows which of the 12 most common picks in your lane you answer well, each champion's blind-pick safety, and suggestions that close the gaps, starting with the champions you already play (mastery).<br><br><img src="docs/images/pool.png" alt="Champion pool with coverage and suggestions" width="100%">
 </td>
 <td width="50%" valign="top">
 <h3>Coach</h3>
-Your last 20 games compared with your lane opponents, who play at your rank: gold at 15, CS at 10, early deaths, kill participation, damage share, vision, and how often you win when ahead. Strengths, and what to work on with a concrete tip.<br><br><img src="docs/images/coach.png" alt="Coach page with strengths and weaknesses" width="100%">
+Your last 30 ranked games (Solo/Duo and Flex), per lane or all together, compared with your lane opponents, who play at your rank: gold at 15, CS at 10, early deaths, kill participation, damage share, vision, and how often you win when ahead. Strengths, and what to work on with a concrete tip.<br><br><img src="docs/images/coach.png" alt="Coach page with strengths and weaknesses" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Deeper Item Thinking</h3>
+Which item is really better for your champion? Rift Coach calculates two options of a build step from Riot's game data: poke, full combo, long fights with and without breaks, 2 and 4 targets, kill thresholds and gold. Win rates show what people build; this shows why. For 10 mages and 7 assassins so far.<br><br><img src="docs/images/deep.png" alt="Deeper Item Thinking on the champion page" width="100%">
+</td>
+<td width="50%" valign="top">
+<h3>Item maths for this match</h3>
+Switch your build to <b>Deeper</b> in champ select: one line per item step, calculated against the real enemy team. Which enemies your full combo kills alone, and who wins the teamfight. Hover an item for its quick comparison.<br><br><img src="docs/images/deepmatch.png" alt="Deeper item lines in the game plan" width="100%">
 </td>
 </tr>
 <tr>
@@ -93,7 +103,8 @@ Riot tolerates this kind of tool, but no third-party app can promise anything on
 
 **Where does the data come from?**
 Champion statistics from [lolalytics](https://lolalytics.com), pro games from [pros.lol](https://pros.lol),
-pro players from [lolpros.gg](https://lolpros.gg), champion and item data from Riot's Data Dragon. Optionally,
+pro players from [lolpros.gg](https://lolpros.gg), champion and item data from Riot's Data Dragon, ability and item formulas for Deeper Item Thinking from
+[CommunityDragon](https://communitydragon.org). Optionally,
 [op.gg](https://op.gg) for all-time peak ranks and players on other servers (off by default, turn it on in Settings).
 Everything is cached and fetched sparingly.
 

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('coach', {
   getChampions: () => ipcRenderer.invoke('get-champions'),
   openChampion: (id, pos) => ipcRenderer.invoke('open-champion', id, pos),
   closeChampion: () => ipcRenderer.invoke('close-champion'),
+  deepSelect: (sel) => ipcRenderer.invoke('deep-select', sel),
   lookupPlayer: (q) => ipcRenderer.invoke('lookup-player', q),
   suggestPlayers: (q) => ipcRenderer.invoke('suggest-players', q),
   getMe: () => ipcRenderer.invoke('get-me'),

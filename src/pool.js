@@ -8,7 +8,7 @@
 // Wie in der Pick-Bewertung wird jede Matchup-Winrate mit n / (n + K) Richtung 50 % gezogen,
 // damit wenige Spiele keinen Zufallswert als Stärke ausgeben.
 
-const { weight, nicheFactor, K, POS_NAME } = require('./advisor');
+const { weight, nicheFactor, comfortBonus, K, POS_NAME } = require('./advisor');
 
 const COL = { id: 0, wr: 1, d1: 2, d2: 3, pr: 4, n: 5 };
 const THREATS = 12;          // so viele häufigste Picks der Lane gelten als "häufige Gegner"
@@ -16,6 +16,7 @@ const GOOD = 50.8;           // bereinigte Winrate ab der ein Champion eine gute
 const BAD = 49.2;            // darunter: schlechte Antwort
 const MAX_POOL = 8;          // mehr pro Rolle wird nicht gespeichert
 const round1 = (v) => Math.round(v * 10) / 10;
+const num1 = (v) => (v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1));
 
 const adjWr = (wr, n) => 50 + (wr - 50) * weight(n, K.matchup);
 const answerState = (adj) => (adj == null ? 'unknown' : adj >= GOOD ? 'good' : adj >= BAD ? 'even' : 'bad');
@@ -32,8 +33,13 @@ function cleanPool(raw, positions) {
 
 // input:
 //   pos, pool: [championId], list: Tier-Liste der Lane (undefined = lädt, null = keine Daten),
-//   buildOf(id): Build des Champions auf der Lane (undefined = lädt), champ(id), trait(id)
-function analyzePool({ pos, pool = [], list, buildOf, champ, trait = () => null }) {
+//   buildOf(id): Build des Champions auf der Lane (undefined = lädt), champ(id), trait(id),
+//   mastery: { championId: { level, points } } oder null (Einstellung "Factor in my champion mastery" aus)
+// Eigene Mastery zählt bei den Vorschlägen mit: Erfahrung auf einem Champion ist im Draft der größte Einzelfaktor.
+// Der Bonus ist wie in der Pick-Bewertung begrenzt (höchstens +1,5 bei sehr viel Mastery), hier mit 0,6 gewichtet.
+const MASTERY_WEIGHT = 0.6;
+const MASTERY_MIN = 30000; // ab so vielen Punkten gilt ein Champion als "spielst du schon"
+function analyzePool({ pos, pool = [], list, buildOf, champ, trait = () => null, mastery = null }) {
   const base = { pos, posName: POS_NAME[pos] || pos, poolIds: pool };
   if (list === undefined) return { ...base, state: 'loading' };
   if (!list) return { ...base, state: 'no-data' };
@@ -81,8 +87,10 @@ function analyzePool({ pos, pool = [], list, buildOf, champ, trait = () => null 
   };
   const stat = (id) => {
     const e = entry(id);
-    return { wr: e?.wr ?? null, pr: e?.pr ?? null, games: e?.games ?? 0, grade: e?.grade || 0, ranked: Boolean(e && e.rank > 0) };
+    const m = mastery?.[id];
+    return { wr: e?.wr ?? null, pr: e?.pr ?? null, games: e?.games ?? 0, grade: e?.grade || 0, ranked: Boolean(e && e.rank > 0), mastery: m ? { level: m.level, points: m.points } : null };
   };
+  const comfort = (id) => (mastery ? comfortBonus(mastery[id]?.points) * MASTERY_WEIGHT : 0);
 
   // ---------- eigene Champions ----------
   const members = pool.filter((id) => champ(id)).map((id) => {
@@ -134,10 +142,35 @@ function analyzePool({ pos, pool = [], list, buildOf, champ, trait = () => null 
     .filter(([id, c]) => c.rank > 0 && (c.games || 0) >= 500 && !inPool.has(id) && champ(id));
   const blindScore = (id) => {
     const s = safety(id);
-    return strength(id) + s.avg + (s.worst ? Math.min(0, s.worst.adj - 47) * 0.5 : 0);
+    return strength(id) + s.avg + (s.worst ? Math.min(0, s.worst.adj - 47) * 0.5 : 0) + comfort(id);
   };
   const item = (id, extra = {}) => ({ id, champ: champ(id), ...stat(id), damage: trait(id)?.damage || null, ...extra });
   const groups = [];
+
+  // 0) Champions, die du schon spielst: viel Mastery, auf der Lane gewertet und nicht schwach
+  if (mastery) {
+    const own = candidates
+      .filter(([id]) => (mastery[id]?.points || 0) >= MASTERY_MIN)
+      .map(([id]) => ({ id, s: safety(id), str: strength(id) }))
+      .filter((x) => x.str + x.s.avg > -3) // nur klar schwache Champions fallen raus; Erfahrung wiegt viel
+      .sort((a, b) => (mastery[b.id].points - mastery[a.id].points))
+      .slice(0, 6)
+      .map(({ id, s, str }) => {
+        const weak = str + s.avg < -0.5;
+        const why = weak ? `weaker this patch (${num1(entry(id)?.wr)}% win rate)`
+          : s.worst && s.worst.adj < BAD ? `weakest vs ${champ(s.worst.id)?.name} (${s.worst.wr}%)`
+          : `blind safety ${s.avg >= 0 ? '+' : '−'}${Math.abs(round1(s.avg))}`;
+        return item(id, { reason: `you know this champion · ${why}` });
+      });
+    if (own.length) {
+      groups.push({
+        kind: 'mastery',
+        title: 'Champions you already play',
+        text: `Your champions with the most mastery that are played in ${POS_NAME[pos] || 'this lane'}. Experience on a champion is the biggest single factor in a draft.`,
+        items: own,
+      });
+    }
+  }
 
   // 1) Blind Picks: stark im Patch und selten gekontert. Mit genau einem Champion im Pool: anderer Spielstil.
   const blindPool = members.length < 2;
@@ -179,7 +212,7 @@ function analyzePool({ pos, pool = [], list, buildOf, champ, trait = () => null 
         gain += (t.pr / openW) * Math.max(0, m.adj - Math.max(50, t.adj ?? 50));
         if (m.adj >= GOOD) covers.push({ champ: t.champ, wr: m.wr });
       }
-      return { id, covers, score: gain * 3 + 0.3 * strength(id) };
+      return { id, covers, score: gain * 3 + 0.3 * strength(id) + comfort(id) };
     }).filter((x) => x.covers.length).sort((a, b) => b.score - a.score || b.covers.length - a.covers.length).slice(0, 6);
     if (scored.length) {
       groups.push({
@@ -209,7 +242,9 @@ function analyzePool({ pos, pool = [], list, buildOf, champ, trait = () => null 
     }
   }
 
-  return { ...base, state: 'ok', avgWr: avg, members, threats, coverage, groups, loading, maxPool: MAX_POOL };
+  // mit kleinem Pool zuerst die eigenen Champions, danach Blind Picks und Lücken
+  if (members.length >= 3) groups.sort((a, b) => (a.kind === 'mastery') - (b.kind === 'mastery'));
+  return { ...base, state: 'ok', avgWr: avg, members, threats, coverage, groups, loading, maxPool: MAX_POOL, usesMastery: Boolean(mastery) };
 }
 
 module.exports = { analyzePool, cleanPool, adjWr, answerState, GOOD, BAD, MAX_POOL, THREATS };

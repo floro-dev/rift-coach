@@ -882,6 +882,18 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     const mirror = analyzePool({ pos: 'middle', pool: [1, 2], list, buildOf: (id) => builds[id], champ });
     assert.equal(mirror.threats.find((t) => t.champ.name === 'Bravo').answer.mirror, true);
     assert.equal(mirror.threats.find((t) => t.champ.name === 'Bravo').state, 'even');
+    // eigene Mastery: Gruppe "spielst du schon" und Bonus bei den Vorschlägen
+    const withM = analyzePool({ pos: 'middle', pool: [], list, buildOf: (id) => builds[id], champ, mastery: { 4: { level: 7, points: 400000 }, 3: { level: 5, points: 60000 }, 5: { level: 2, points: 9000 } } });
+    const own = withM.groups.find((g) => g.kind === 'mastery');
+    assert.deepEqual(own.items.map((x) => x.champ.name), ['Delta', 'Charlie'], 'nach Punkten, unter 30k nicht');
+    assert.equal(own.items[0].mastery.level, 7);
+    assert.equal(withM.groups[0].kind, 'mastery', 'kleiner Pool: eigene Champions zuerst');
+    const rankOf = (v, name) => v.groups.find((g) => g.kind === 'blind').items.findIndex((x) => x.champ.name === name);
+    const withB = analyzePool({ pos: 'middle', pool: [], list, buildOf: (id) => builds[id], champ, mastery: { 2: { level: 7, points: 400000 } } });
+    assert.equal(rankOf(empty, 'Bravo'), 4, 'ohne Mastery: Bravo zuletzt');
+    assert.equal(rankOf(withB, 'Bravo'), 3, 'mit viel Mastery: knapp vor Alpha (Bonus begrenzt)');
+    assert.equal(withM.groups.find((g) => g.kind === 'blind').items[0].champ.name, 'Echo', 'ein deutlich stärkerer Champion bleibt vorn');
+    assert.ok(!empty.groups.some((g) => g.kind === 'mastery'), 'ohne Mastery keine Gruppe');
     const half = analyzePool({ pos: 'middle', pool: [1], list, buildOf: (id) => (id === 2 ? undefined : builds[id]), champ });
     assert.equal(half.loading, 1);
     assert.equal(half.threats.find((t) => t.champ.name === 'Bravo').state, 'unknown');
@@ -923,6 +935,10 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     // Leads umwandeln: 4 Spiele mit großem Vorsprung, nur 1 gewonnen
     const thrown = Array.from({ length: 6 }, (_, i) => mk(i, { team15: i < 4 ? 2500 : -300, win: i === 0 }));
     assert.equal(coachView(thrown, { champs: champsAll }).weaknesses.find((m) => m.key === 'closing').value, 25);
+    // pro Lane: Rolle steht in der Ansicht
+    const lane = coachView(games, { champs: champsAll, role: 'middle' });
+    assert.equal(lane.role, 'middle');
+    assert.equal(lane.roleName, 'Mid');
     // Zusammenfassung aus echten (Mock-)Matchdaten
     const gm = mock.fullGame(9002);
     const tl = mock.timeline(9002);
@@ -932,6 +948,541 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.ok(sm.deaths15 != null && sm.deaths15 <= sm.d, 'Tode vor 15 aus der Timeline');
     assert.ok(sm.gold15 != null && sm.team15 != null);
     assert.equal(summarizeGame(gm, tl, { mePuuid: 'nobody', champs: champsAll }), null, 'ohne eigenen Spieler nichts');
+  }
+
+  // ================= Deeper Item Thinking (Theorycraft-Engine) =================
+  {
+    const { spellValue, byLevelBreakpoints } = require('../src/theorycraft/calc');
+    const { normalizeKit, normalizeItems, cdPatch } = require('../src/theorycraft/gamedata');
+    const { casterStats, effectiveMr, mrMultiplier, cooldownWithHaste } = require('../src/theorycraft/stats');
+    const { ranksAt, COMBOS } = require('../src/theorycraft/combos');
+    const { simulate } = require('../src/theorycraft/sim');
+    const { compareItems } = require('../src/theorycraft/compare');
+    const syndra = require('./fixtures/theorycraft/syndra.json');
+    const orianna = require('./fixtures/theorycraft/orianna.json');
+    const IT = require('./fixtures/theorycraft/items.json');
+    const close = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
+    const LUDEN = "Luden's Echo";
+
+    // Formeln aus Riots Spieldaten (Rang = Index, Index 0 ungenutzt)
+    close(spellValue(syndra.Q, 'TotalDamage', { rank: 5, stats: { ap: 100 } }), 230 + 70);
+    close(spellValue(syndra.R, 'MaxDamageCalc', { rank: 2, stats: { ap: 100 } }), 7 * (120 + 20));
+    close(spellValue(syndra.W, 'PassiveBonusDamage', { rank: 5, stats: { ap: 100 } }), 255 * (0.12 + 0.02), 0.05);
+    close(spellValue(orianna.R, 'TotalDamage', { rank: 3, stats: { ap: 200 } }), 475 + 220);
+    close(spellValue(orianna.passive, 'TotalDamage', { level: 11, stats: { ap: 100 } }), 10 + 40 * 10 / 17 + 15);
+    assert.equal(spellValue(syndra.passive, 'ManaPerProc', { level: 11 }), 20 + 5 * 4 + 4 * 6 + 15, 'Level-Stufen');
+    assert.equal(byLevelBreakpoints({ mLevel1Value: 1, mBreakpoints: [{ mLevel: 11, mAdditionalBonusAtThisLevel: 1 }] }, 11), 2);
+    assert.throws(() => spellValue({ calcs: { X: { __type: 'GameCalculation', mFormulaParts: [{ __type: 'Unknown' }] } }, values: {} }, 'X'), /Unsupported/, 'unbekannte Bausteine werfen');
+    assert.deepEqual(ranksAt(11, 'QWE'), { Q: 5, W: 3, E: 1, R: 2 });
+    assert.equal(cdPatch('16.23.1'), '16.23');
+
+    // Daten verkleinern
+    const bin = {
+      'Characters/Test/CharacterRecords/Root': { spellNames: ['TQ/TQ', 'TW/TW', 'TE/TE', 'TR/TR'], mAbilities: ['Characters/Test/Spells/TestPassiveAbility'] },
+      'Characters/Test/Spells/TQ/TQ': { mSpell: { cooldownTime: [5, 5], DataValues: [{ name: 'BaseDamage', values: [0, 50] }], mSpellCalculations: { D: { __type: 'GameCalculation', mFormulaParts: [{ __type: 'NamedDataValueCalculationPart', mDataValue: 'BaseDamage' }] } } } },
+      'Characters/Test/Spells/TestPassiveAbility/TestPassive': { mSpell: { DataValues: [] } },
+    };
+    const kitT = normalizeKit(bin, 'Test');
+    assert.equal(spellValue(kitT.Q, 'D', { rank: 1 }), 50);
+    assert.equal(kitT.passive.key, 'TestPassive');
+    assert.equal(normalizeItems({ 'Items/1': { mFlatMagicDamageMod: 20, mDataValues: [{ mName: 'X', mValue: 3 }] } }, [1, 2])[1].stats.ap, 20);
+
+    // Werte und Magieresistenz
+    close(casterStats([IT[3089], IT[6655]]).ap, 230 * 1.3, 0.001);
+    close(casterStats([IT[3135], IT[3135]]).pctPen, 1 - 0.6 * 0.6, 0.001);
+    assert.equal(effectiveMr(50, { flatPen: 12, pctPen: 0 }), 38);
+    assert.equal(effectiveMr(10, { flatPen: 15 }), 0, 'Durchdringung senkt nicht unter 0');
+    close(mrMultiplier(50), 100 / 150);
+    close(cooldownWithHaste(10, 100), 5);
+
+    // Item-Modelle (Werte aus den Spieldaten: Luden 75 + 5 % AP, 6 Echos, Rest 20 %; Blackfire 20 + 2 % AP/s über 3 s)
+    const dummy1 = [{ hp: 1e9, mr: 0 }];
+    const lud = simulate({ kit: syndra, combo: COMBOS.Syndra, level: 11, items: [IT[6655]], targets: dummy1, only: 'Q' });
+    close(lud.bySource[LUDEN], (75 + 0.05 * 100) * 2, 1);
+    const lud3 = simulate({ kit: syndra, combo: COMBOS.Syndra, level: 11, items: [IT[6655]], targets: [...dummy1, ...dummy1, ...dummy1], only: 'Q' });
+    close(lud3.bySource[LUDEN], 80 * 3 + 80 * 0.2 * 3, 1);
+    const bf = simulate({ kit: syndra, combo: COMBOS.Syndra, level: 11, items: [IT[2503]], targets: dummy1, only: 'Q' });
+    close(bf.bySource['Blackfire Torch'], 6 * 0.5 * (20 + 0.02 * 80 * 1.04), 1);
+    const big = [{ hp: 1700, mr: 50 }];
+    const ssQ = simulate({ kit: syndra, combo: COMBOS.Syndra, level: 11, items: [IT[4646]], targets: big, only: 'Q' });
+    assert.ok(!ssQ.bySource.Stormsurge, 'Q allein schafft keine 25 % -> kein Squall');
+    const ssR = simulate({ kit: syndra, combo: COMBOS.Syndra, level: 11, items: [IT[4646]], targets: big, only: 'R' });
+    close(ssR.bySource.Stormsurge, (125 + 0.1 * 90) * (100 / (100 + 35)), 1);
+
+    // Bild 1 des Nutzers: Stormsurge gegen Shadowflame, Syndra Level 11, Ziel 1700 HP / 50 MR
+    const s1 = compareItems({ kit: syndra, combo: COMBOS.Syndra, level: 11, baseItems: [IT[3020], IT[1058]],
+      a: { item: IT[4646], name: 'Stormsurge', gold: 2800 }, b: { item: IT[4645], name: 'Shadowflame', gold: 3200 } });
+    const sc1 = Object.fromEntries(s1.scenarios.map((x) => [x.key, x]));
+    assert.equal(sc1.instance_r.winner, 'a', 'eine große Schadensinstanz: Stormsurge vorn (Squall)');
+    assert.equal(sc1.combo_1t.winner, 'a', 'voller Combo: Stormsurge knapp vorn');
+    assert.ok(sc1.combo_1t.damage.diffPct < 10);
+    assert.deepEqual([sc1.combo_1t.kill.a, sc1.combo_1t.kill.b], [false, false], '1700/50 überlebt beide');
+    const squishy1 = s1.breakpoints.find((x) => x.profile === 'squishy');
+    assert.deepEqual([squishy1.comboKillsA, squishy1.comboKillsB], [true, true], '1500/30 stirbt bei beiden');
+    assert.ok(sc1.combo_1t.itemDamage.a > 80 && sc1.combo_1t.itemDamage.a < 160, 'Squall-Schaden');
+    assert.ok(sc1.combo_1t.itemDamage.b > 0 && sc1.combo_1t.itemDamage.b < 60, 'Shadowflame-Krit bringt wenig');
+    assert.ok(s1.warnings.some((w) => w.code === 'crit_low'));
+    assert.equal(s1.gold.diff, -400);
+
+    // Bild 2 des Nutzers: Luden's gegen Blackfire, Orianna Level 13, mehrere Ziele und Pausen
+    const s2 = compareItems({ kit: orianna, combo: COMBOS.Orianna, level: 13, baseItems: [IT[3020], IT[1058]],
+      a: { item: IT[6655], name: LUDEN, gold: 2750 }, b: { item: IT[2503], name: 'Blackfire Torch', gold: 2800 } });
+    const sc2 = Object.fromEntries(s2.scenarios.map((x) => [x.key, x.winner]));
+    assert.equal(sc2.rot1_2t, 'a', '1 Rotation, 2 Ziele: Luden');
+    assert.equal(sc2.rot3_2t_break0, 'b', '3 Rotationen ohne Pause: Blackfire');
+    assert.notEqual(sc2.rot3_2t_break6, 'b', '6 s Pause: Blackfire verliert den Vorsprung');
+    assert.equal(sc2.rot3_2t_break12, 'a', '12 s Pause: Luden');
+    assert.equal(sc2.rot1_4t, 'tie', '1 Rotation, 4 Ziele: praktisch gleich (im Bild 17 Schaden Unterschied)');
+    assert.equal(sc2.rot2_4t, 'b', '2 Rotationen, 4 Ziele: Blackfire');
+    assert.ok(s2.winsWhen.a.length && s2.winsWhen.b.length);
+    assert.deepEqual(Object.keys(s2).sort(), ['breakpoints', 'champion', 'context', 'damageProfile', 'gold', 'items', 'patch', 'position', 'scenarios', 'teamfight', 'version', 'vsEnemies', 'warnings', 'winsWhen'].sort());
+    assert.equal(s2.vsEnemies, null, 'ohne Gegner keine Gegner-Rechnung');
+  }
+
+  // ================= Deeper Item Thinking: Phase 1 (mehr Magier, Items, Runen) =================
+  {
+    const { simulate } = require('../src/theorycraft/sim');
+    const { COMBOS } = require('../src/theorycraft/combos');
+    const { casterStats } = require('../src/theorycraft/stats');
+    const { parseRunes, byLevel, RUNE } = require('../src/theorycraft/runes');
+    const { spellValue } = require('../src/theorycraft/calc');
+    const { fillCooldowns } = require('../src/theorycraft/gamedata');
+    const { compareItems } = require('../src/theorycraft/compare');
+    const IT = require('./fixtures/theorycraft/items.json');
+    const runeData = parseRunes(require('./fixtures/theorycraft/perks.json'));
+    const kitOf = (name) => require(`./fixtures/theorycraft/${name.toLowerCase()}.json`);
+    const close = (a, b, eps = 1) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
+    const dummy = (n = 1, mr = 0) => Array.from({ length: n }, () => ({ hp: 1700, mr, immortal: true }));
+
+    // jedes Combo-Skript rechnet auf mehreren Leveln, jede Fähigkeit trifft mit Schaden > 0
+    for (const name of Object.keys(COMBOS)) {
+      for (const level of [6, 11, 16]) {
+        const r = simulate({ kit: kitOf(name), combo: COMBOS[name], level, items: [IT[3020]], targets: dummy() });
+        assert.ok(Number.isFinite(r.total) && r.total > 0, `${name} Level ${level}`);
+        // jeder Schritt mit Schaden taucht unter seinem Namen auf (Puppe fällt nie unter 50 %: belowHp-Schritte ausgenommen)
+        const steps = COMBOS[name].steps.filter((s) => !s.noDamage && !s.belowHp && (s.slot === 'auto' || s.slot === 'passive' || r.ranks[s.slot] > 0));
+        for (const s of steps) {
+          const key = s.slot === 'auto' ? 'Attacks' : s.label || s.slot;
+          assert.ok(r.bySource[key] > 0, `${name} ${key} trifft auf Level ${level}`);
+        }
+      }
+    }
+    assert.equal(kitOf('Lux').Q.cooldownSource, 'ddragon', 'fehlende Abklingzeit aus Data Dragon');
+    assert.deepEqual(fillCooldowns({ Q: { cooldown: null } }, { spells: [{ cooldown: [9, 8] }] }).Q.cooldown, [0, 9, 8]);
+
+    // Mechaniken einzelner Champions
+    const veigar = kitOf('Veigar');
+    const fullR = simulate({ kit: veigar, combo: COMBOS.Veigar, level: 11, targets: [{ hp: 3000, mr: 0 }], only: 'R' });
+    const lowR = simulate({ kit: veigar, combo: COMBOS.Veigar, level: 11, targets: [{ hp: 3000, current: 1000, mr: 0 }], only: 'R' });
+    close(lowR.bySource.R, fullR.bySource.R * 2, 2); // 66,7 % fehlendes Leben -> doppelter Schaden
+    const malz = kitOf('Malzahar');
+    const zone = simulate({ kit: malz, combo: COMBOS.Malzahar, level: 11, targets: dummy(), only: 'R' });
+    const rRank = zone.ranks.R;
+    const beam = spellValue(malz.R, 'TotalDamageTooltip', { rank: rRank, stats: { ap: 0 } });
+    close(zone.bySource.R, beam + (malz.R.values.MaxHealthDamage[rRank] / 100) * 1700 * 5, 2);
+    const xer = kitOf('Xerath');
+    const xr = simulate({ kit: xer, combo: COMBOS.Xerath, level: 11, targets: dummy(), only: 'R' });
+    const shots = xer.R.values.NumberOfShots[xr.ranks.R];
+    const per = spellValue(xer.R, 'TooltipTotalDamage', { rank: xr.ranks.R, stats: { ap: 0 } });
+    const ramp = spellValue(xer.R, 'RampDamageCalc', { rank: xr.ranks.R, stats: { ap: 0 } });
+    close(xr.bySource.R, shots * per + ramp * (shots * (shots - 1)) / 2, 2);
+    const vik = simulate({ kit: kitOf('Viktor'), combo: COMBOS.Viktor, level: 11, targets: dummy(), only: 'R' });
+    const vk = kitOf('Viktor').R;
+    close(vik.bySource.R, spellValue(vk, 'InitialBurstDamage', { rank: vik.ranks.R }) + 6 * spellValue(vk, 'SubsequentBurstDamage', { rank: vik.ranks.R }), 2);
+
+    // Items aus Phase 1
+    const syn = kitOf('Syndra');
+    const one = (items, extra = {}) => simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, items, targets: dummy(), only: 'Q', ...extra });
+    const lia = one([IT[6653]]).bySource["Liandry's Torment"]; // Brand 2 % max. HP pro Sekunde, 3 s, plus bis zu 6 % Verstärkung im Kampf
+    assert.ok(lia >= 6 * 0.5 * 0.02 * 1700 && lia <= 6 * 0.5 * 0.02 * 1700 * 1.06 + 1, String(lia));
+    assert.ok(one([IT[4636]]).bySource['Night Harvester'] > 0);
+    close(casterStats([IT[3003], IT[6655]]).ap, 70 + 100 + 0.01 * 1200, 0.01); // Archangel's: 1 % des Bonus-Manas
+    close(casterStats([IT[4633]]).ap, 70 + 0.02 * 350, 0.01); // Riftmaker: 2 % des Bonus-Lebens
+    const mal = simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, items: [IT[3118]], targets: [{ hp: 5000, mr: 60 }], only: 'R' });
+    assert.ok(mal.bySource.Malignance > 0, 'Malignance-Fläche nach R');
+    const noMal = simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, items: [{ ...IT[3118], id: 1 }], targets: [{ hp: 5000, mr: 60 }], only: 'R' });
+    assert.ok(mal.bySource.R > noMal.bySource.R, 'Malignance senkt die MR (spätere Kugeln treffen härter)');
+    const belt = simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, items: [IT[3152]], targets: dummy() });
+    close(belt.bySource['Hextech Rocketbelt'], 135 + 0.15 * 60, 1);
+
+    // Runen: Werte aus dem Beschreibungstext des Patches
+    assert.deepEqual(Object.keys(runeData).map(Number).sort(), [5008, 8112, 8128, 8229, 8237, 8369].sort((a, b) => a - b));
+    assert.equal(parseRunes([{ id: 8112, longDesc: 'Damage: lots of damage' }])[8112], undefined, 'unlesbarer Text -> nicht modelliert');
+    close(byLevel(70, 240, 11), 70 + 170 * 10 / 17, 0.001);
+    const withRunes = (keystone, extra = {}) => simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, items: [IT[6655]], targets: dummy(), runes: { keystone, data: runeData, ...extra } });
+    const ele = withRunes(RUNE.ELECTROCUTE);
+    close(ele.bySource.Electrocute, byLevel(70, 240, 11) + 0.05 * 100, 1);
+    const comet = withRunes(RUNE.COMET, { cometDistance: 1 });
+    close(comet.bySource['Arcane Comet'], (byLevel(15, 100, 11) + 0.05 * 100) * 2, 1);
+    const harvest = simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, items: [IT[6655]], targets: [{ hp: 1500, mr: 0 }], runes: { keystone: RUNE.HARVEST, data: runeData, souls: 4 } });
+    close(harvest.bySource['Dark Harvest'], 30 + 11 * 4 + 0.05 * 100, 1);
+    const fs1 = withRunes(RUNE.FIRST_STRIKE);
+    assert.ok(fs1.bySource['First Strike'] > 0 && fs1.bySource['First Strike'] < fs1.total * 0.08);
+    const shards = simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, items: [], targets: dummy(), runes: { shards: 2, data: runeData } });
+    assert.equal(shards.stats.ap, 18, '2 × Adaptive Force = 18 AP');
+    const scorch = simulate({ kit: syn, combo: COMBOS.Syndra, level: 11, targets: dummy(), runes: { secondary: [RUNE.SCORCH], data: runeData } });
+    close(scorch.bySource.Scorch, byLevel(20, 40, 11), 0.5);
+
+    // Vergleich reicht Runen durch und nennt sie in den Annahmen
+    const cmp = compareItems({ kit: kitOf('Xerath'), combo: COMBOS.Xerath, level: 11, baseItems: [IT[3020]], runes: { keystone: RUNE.COMET, shards: 2, data: runeData },
+      a: { item: IT[6655], name: "Luden's Echo", gold: 2750 }, b: { item: IT[4646], name: 'Stormsurge', gold: 2800 } });
+    assert.equal(cmp.context.runes.keystone, RUNE.COMET);
+    assert.ok(cmp.context.assumptions.includes('keystone procs as soon as possible'));
+    assert.equal(cmp.scenarios.length, 9);
+  }
+
+  // ================= Deeper Item Thinking: Phase 2 (Champion-Seite, Texte) =================
+  {
+    const { deepView, slotsFrom, runesFrom, normalizeSelection, neededItems, supported } = require('../src/theorycraft/deep');
+    const { explain } = require('../src/theorycraft/explain');
+    const { compareItems } = require('../src/theorycraft/compare');
+    const { COMBOS } = require('../src/theorycraft/combos');
+    const { parseRunes, RUNE } = require('../src/theorycraft/runes');
+    const IT = require('./fixtures/theorycraft/items.json');
+    const runeData = parseRunes(require('./fixtures/theorycraft/perks.json'));
+    const orianna = require('./fixtures/theorycraft/orianna.json');
+    const champ = { id: 61, name: 'Orianna', ddId: 'Orianna' };
+    const o = (id, name, gold, min) => ({ id, name, icon: `i/${id}.png`, gold, min, pr: 10 });
+    const order = {
+      steps: [
+        { key: 'item1', label: '1st item', options: [o(6655, "Luden's Echo", 2750, 11), o(2503, 'Blackfire Torch', 2800, 12), o(4646, 'Stormsurge', 2800, 12)] },
+        { key: 'item2', label: '2nd item', options: [o(4645, 'Shadowflame', 3200, 21), o(3089, "Rabadon's Deathcap", 3600, 22)] },
+        { key: 'item3', label: '3rd item', options: [o(3157, "Zhonya's Hourglass", 3250, 27)] },
+      ],
+      boots: [o(3020, "Sorcerer's Shoes", 1100, 14)],
+    };
+
+    // Build-Schritte: nur Schritte mit mindestens zwei Kandidaten, Item-Status für die Anzeige
+    const slots = slotsFrom(order);
+    assert.deepEqual(slots.map((s) => s.index), [0, 1], '3. Item hat nur eine Option');
+    assert.equal(slots[0].options[0].model, 'modeled', "Luden's Passiv ist modelliert");
+    assert.equal(slots[1].options[1].model, 'stats', 'Rabadon zählt nur mit Werten');
+    assert.equal(slotsFrom(null).length, 0);
+    assert.equal(supported(champ), true);
+    assert.equal(supported({ id: 1, name: 'Garen', ddId: 'Garen' }), false);
+
+    // Auswahl: Standardwerte, ungültige Werte ersetzt, A und B nie gleich
+    assert.deepEqual(normalizeSelection(slots, {}), { slot: 0, a: 6655, b: 2503, level: 9 });
+    assert.deepEqual(normalizeSelection(slots, { slot: 1 }), { slot: 1, a: 4645, b: 3089, level: 11 });
+    assert.deepEqual(normalizeSelection(slots, { slot: 0, a: 4646, b: 4646, level: 12 }), { slot: 0, a: 4646, b: 6655, level: 9 });
+    assert.deepEqual(normalizeSelection(slots, { slot: 7, a: 999, b: 2503, level: 16 }), { slot: 0, a: 6655, b: 2503, level: 16 });
+    assert.equal(normalizeSelection([], {}), null);
+
+    // Stiefel zählen nur, wenn sie meist vor dem verglichenen Item fertig sind
+    const sel0 = normalizeSelection(slots, {});
+    assert.deepEqual(neededItems(order, slots, sel0), { base: [], candidates: [6655, 2503, 4646] }, 'Stiefel (min 14) nach 1. Item (min 11)');
+    assert.deepEqual(neededItems(order, slots, normalizeSelection(slots, { slot: 1 })).base, [3020, 6655], 'Stiefel und meistgebautes 1. Item davor');
+    const early = { ...order, boots: [o(3020, "Sorcerer's Shoes", 1100, 9)] };
+    assert.deepEqual(neededItems(early, slots, sel0).base, [3020], 'früh gekaufte Stiefel zählen beim 1. Item');
+    const noMin = { ...order, boots: [{ id: 3020, name: "Sorcerer's Shoes" }] };
+    assert.deepEqual(neededItems(noMin, slots, sel0).base, [], 'ohne Kaufminute: Stiefel erst ab dem 2. Item');
+    assert.deepEqual(neededItems(noMin, slots, normalizeSelection(slots, { slot: 1 })).base, [3020, 6655]);
+
+    // Runen von der Runen-Seite: Keystone, Scorch, Adaptive-Force-Splitter; unbekannter Keystone wird gemeldet
+    const page = { perkIds: [RUNE.COMET, 8226, 8210, RUNE.SCORCH, 8473, 8463, RUNE.ADAPTIVE, RUNE.ADAPTIVE, 5011] };
+    const rp = runesFrom(page, runeData);
+    assert.equal(rp.keystone, RUNE.COMET);
+    assert.deepEqual(rp.secondary, [RUNE.SCORCH]);
+    assert.equal(rp.shards, 2);
+    assert.equal(rp.unmodeledKeystone, null);
+    assert.equal(runesFrom({ perkIds: [8010, 9111] }, runeData).unmodeledKeystone, 8010, 'Conqueror ist nicht modelliert');
+    assert.equal(runesFrom(null, runeData), null);
+
+    // Zustände der Ansicht
+    const base = { champ, order, runePage: page, priority: 'QWE', runeData };
+    assert.equal(deepView({ champ: { id: 86, name: 'Garen', ddId: 'Garen' } }).state, 'unsupported');
+    assert.ok(deepView({ champ: { id: 86, name: 'Garen', ddId: 'Garen' } }).supportedChampions.includes('Orianna'));
+    assert.equal(deepView({ ...base, order: { steps: [] } }).state, 'no-options');
+    assert.equal(deepView({ ...base, kit: undefined, itemData: IT }).state, 'loading');
+    assert.equal(deepView({ ...base, kit: orianna, itemData: null }).state, 'no-data');
+    assert.equal(deepView({ ...base, kit: orianna, itemData: { 6655: IT[6655] } }).state, 'no-data', 'B fehlt');
+    const v = deepView({ ...base, kit: orianna, itemData: IT, selection: {}, patch: '16.23' });
+    assert.equal(v.state, 'ok');
+    assert.deepEqual(v.baseItems, []);
+    assert.deepEqual(v.runes, { keystone: RUNE.COMET, secondary: [RUNE.SCORCH], shards: 2 });
+    assert.equal(v.result.scenarios.length, 9);
+    assert.equal(v.result.context.level, 9);
+    assert.ok(v.explanation.headline.length > 10);
+    // Skill-Priorität vom Champion zählt: E zuerst ändert die Ränge
+    const vE = deepView({ ...base, priority: 'EQW', kit: orianna, itemData: IT, selection: {} });
+    assert.notEqual(vE.result.scenarios[0].damage.a, v.result.scenarios[0].damage.a, 'andere Skill-Reihenfolge, anderer Poke-Schaden');
+    // Item mit nicht modelliertem Passiv: Hinweis oben
+    const vRab = deepView({ ...base, kit: orianna, itemData: IT, selection: { slot: 1, a: 4645, b: 3089 } });
+    assert.ok(!vRab.explanation.warnings.some((w) => w.includes('not modeled')), 'Rabadon ist reine Werte, kein Hinweis');
+    const partialOrder = { ...order, steps: [{ ...order.steps[0], options: [o(6655, "Luden's Echo", 2750, 11), o(3115, "Nashor's Tooth", 2900, 12)] }] };
+    const vNash = deepView({ ...base, order: partialOrder, kit: orianna, itemData: { ...IT, 3115: IT[3089] }, selection: {} });
+    assert.match(vNash.explanation.warnings[0], /Nashor's Tooth: passive not modeled yet/);
+    const vConq = deepView({ ...base, runePage: { perkIds: [8010] }, kit: orianna, itemData: IT, selection: {} });
+    assert.ok(vConq.explanation.warnings.includes('Your keystone is not modeled yet and is left out.'));
+
+    // Texte: jede Zahl kommt aus dem Vergleich
+    const cmp = compareItems({ kit: orianna, combo: COMBOS.Orianna, level: 9, champion: champ, runes: { keystone: RUNE.COMET, shards: 1, data: runeData },
+      a: { item: IT[6655], name: "Luden's Echo", gold: 2750, spikeMinute: 11 }, b: { item: IT[2503], name: 'Blackfire Torch', gold: 2800, spikeMinute: 12.4 } });
+    const ex = explain(cmp);
+    assert.deepEqual(ex.categories.map((c) => c.key), ['poke_vs_allin', 'targets', 'rhythm']);
+    assert.ok(ex.categories.every((c) => c.points.length === 3));
+    const poke = cmp.scenarios.find((s) => s.key === 'poke');
+    const pokeText = ex.categories[0].points[0].text;
+    assert.ok(pokeText.includes(Math.round(poke.damage.a).toLocaleString('en-US')) && pokeText.includes(Math.round(poke.damage.b).toLocaleString('en-US')), pokeText);
+    assert.equal(ex.breakpoints.length, cmp.breakpoints.length);
+    assert.ok(ex.gold.includes("Luden's Echo is 50 gold cheaper."));
+    assert.ok(ex.gold.includes("Luden's Echo is usually finished 1 min earlier."));
+    assert.deepEqual(ex.winsWhen.a, cmp.winsWhen.a.map((w) => w.text));
+    const winsA = cmp.scenarios.filter((s) => s.winner === 'a').length;
+    if (winsA >= 7) assert.equal(ex.recommendation, 'a');
+    assert.equal(ex.situational, ex.recommendation == null);
+
+    // Fazit bei gemischtem Bild und bei Gleichstand (künstlicher Vergleich)
+    const fake = (winners) => ({
+      items: [{ name: 'A' }, { name: 'B' }],
+      scenarios: ['poke', 'instance_r', 'combo_1t', 'rot1_2t', 'rot1_4t', 'rot2_4t', 'rot3_2t_break0', 'rot3_2t_break6', 'rot3_2t_break12'].map((key, i) => ({
+        key, label: key, winner: winners[i], damage: { a: 100, b: 100, diffPct: winners[i] === 'tie' ? 0 : 5 },
+      })),
+      breakpoints: [], gold: { diff: 0, damagePer1000: {}, spikeMinute: {} }, winsWhen: { a: [], b: [] }, warnings: [],
+    });
+    const mixed = explain(fake(['a', 'a', 'a', 'b', 'b', 'b', 'b', 'a', 'a']));
+    assert.equal(mixed.headline, 'A for burst and poke, B for teamfights, B for long fights without breaks.');
+    assert.equal(mixed.recommendation, null);
+    assert.equal(mixed.situational, true);
+    const even = explain(fake(Array(9).fill('tie')));
+    assert.equal(even.headline, 'Both items deal about the same damage here; pick by stats and gold.');
+    assert.equal(even.gold.length, 0);
+    const allB = explain(fake(Array(9).fill('b')));
+    assert.equal(allB.headline, 'B is the stronger item in almost every fight here.');
+    assert.equal(allB.recommendation, 'b');
+  }
+
+  // ================= Deeper Item Thinking: Phase 3 (Champ Select, echte Gegner) =================
+  {
+    const { enemyProfile, teamLabel, healthShard } = require('../src/theorycraft/enemies');
+    const { growth } = require('../src/theorycraft/stats');
+    const { compareItems } = require('../src/theorycraft/compare');
+    const { matchLine, tipLines, shortName } = require('../src/theorycraft/explain');
+    const { deepMatch, matchNeeded, slotsFrom } = require('../src/theorycraft/deep');
+    const { COMBOS } = require('../src/theorycraft/combos');
+    const { parseRunes } = require('../src/theorycraft/runes');
+    const IT = require('./fixtures/theorycraft/items.json');
+    const runeData = parseRunes(require('./fixtures/theorycraft/perks.json'));
+    const orianna = require('./fixtures/theorycraft/orianna.json');
+    const ch = (id, name, tags, hp, hpl, mr, mrl) => ({ id, name, tags, base: { hp, hpperlevel: hpl, mr, mrperlevel: mrl } });
+    const zed = ch(238, 'Zed', ['Assassin'], 654, 99, 32, 2.05);
+    const cait = ch(51, 'Caitlyn', ['Marksman'], 580, 107, 30, 1.3);
+    const darius = ch(122, 'Darius', ['Fighter', 'Tank'], 652, 114, 32, 2.05);
+    const malph = ch(54, 'Malphite', ['Tank', 'Fighter'], 665, 104, 28, 2.05);
+    const lux = ch(99, 'Lux', ['Mage', 'Support'], 580, 99, 30, 1.3);
+
+    // Profil: Grundwerte nach Level + Items nach Klasse + Lebens-Splitter
+    const pz = enemyProfile(zed, { level: 11, items: 1 });
+    assert.equal(pz.hp, Math.round(growth(654, 99, 11) + 30 + healthShard(11)));
+    assert.equal(pz.mr, Math.round(growth(32, 2.05, 11)));
+    assert.equal(pz.group, 'squishy');
+    const pm = enemyProfile(malph, { level: 11, items: 2 });
+    assert.equal(pm.mr, Math.round(growth(28, 2.05, 11) + 40), 'Tank: +20 MR pro Item');
+    assert.ok(pm.hp > pz.hp + 700, 'Tank deutlich mehr Leben');
+    assert.equal(healthShard(1), 10);
+    assert.equal(healthShard(18), 180);
+    assert.equal(enemyProfile({ id: 1, name: 'X', tags: ['Mage'] }, { level: 9 }), null, 'ohne Grundwerte (alter Cache) kein Profil');
+    assert.equal(enemyProfile(ch(2, 'Y', ['Unknown'], 600, 100, 30, 1), { level: 9, items: 1 }).cls, 'Fighter', 'unbekannte Klasse');
+    assert.equal(teamLabel([zed, cait, lux, darius, malph].map((c) => enemyProfile(c, { level: 9 }))), '3 squishies, 1 bruiser, 1 tank');
+    assert.equal(teamLabel([enemyProfile(darius, { level: 9 })]), '1 bruiser');
+    assert.equal(teamLabel([]), null);
+
+    // Vergleich gegen echte Gegner: jeder einzeln (voller Combo) und Teamfight gegen alle
+    const enemies = [zed, cait, lux, darius, malph].map((c) => enemyProfile(c, { level: 13, items: 2 }));
+    const cmp = compareItems({ kit: orianna, combo: COMBOS.Orianna, level: 13, baseItems: [IT[3020], IT[6655]], enemies,
+      a: { item: IT[4645], name: 'Shadowflame', gold: 3200 }, b: { item: IT[3089], name: "Rabadon's Deathcap", gold: 3600 } });
+    assert.equal(cmp.vsEnemies.length, 5);
+    assert.deepEqual(cmp.vsEnemies.map((e) => e.label), ['Zed', 'Caitlyn', 'Lux', 'Darius', 'Malphite']);
+    const vz = cmp.vsEnemies[0];
+    assert.equal(vz.comboKillsA, vz.hpLeftA === 0);
+    assert.ok(cmp.vsEnemies[4].hpLeftA >= cmp.vsEnemies[0].hpLeftA, 'Tank überlebt eher als Zed');
+    assert.equal(cmp.teamfight.targets, 5);
+    assert.ok(cmp.teamfight.damage.a > 0 && cmp.teamfight.damage.b > 0);
+    assert.ok(['a', 'b', 'tie'].includes(cmp.teamfight.winner));
+    assert.equal(cmp.context.enemyItems, 2);
+
+    // Zeile für die Champ Select
+    const ml = matchLine(cmp);
+    assert.ok(['a', 'b', null].includes(ml.pick));
+    assert.deepEqual(ml.kills.a, cmp.vsEnemies.filter((e) => e.comboKillsA).map((e) => e.label));
+    assert.match(ml.text, /5-target teamfight/);
+    assert.equal(matchLine({ ...cmp, vsEnemies: null }), null, 'ohne Gegner keine Zeile');
+    assert.equal(shortName("Rabadon's Deathcap"), "Rabadon's");
+    assert.equal(shortName('Blackfire Torch'), 'Blackfire Torch');
+    // künstlich: A tötet mehr und gewinnt den Teamfight -> A empfohlen, A-Name entfällt im Satz
+    const fake = {
+      ...cmp,
+      scenarios: cmp.scenarios.map((s) => ({ ...s, winner: 'tie' })),
+      items: [{ name: "Luden's Echo" }, { name: 'Blackfire Torch' }],
+      vsEnemies: [{ label: 'Zed', comboKillsA: true, comboKillsB: false }, { label: 'Lux', comboKillsA: true, comboKillsB: true }, { label: 'Malphite', comboKillsA: false, comboKillsB: false }],
+      teamfight: { targets: 3, winner: 'a', damage: { diffPct: 6 } },
+    };
+    const fl = matchLine(fake);
+    assert.equal(fl.pick, 'a');
+    assert.match(fl.text, /kills Zed and Lux with the full combo, Blackfire Torch only Lux · \+6% in a 3-target teamfight$/);
+    assert.ok(!/Luden's kills/.test(fl.text), 'empfohlenes Item steht fett davor, nicht im Satz');
+    const none = matchLine({ ...fake, vsEnemies: [{ label: 'Malphite', comboKillsA: false, comboKillsB: false }], teamfight: { targets: 1, winner: 'tie', damage: { diffPct: 0 } } });
+    assert.match(none.text, /no solo kill with either · even in a 1-target teamfight/);
+
+    // Hover-Zeile
+    const tl = tipLines(cmp);
+    assert.match(tl.a, /^vs Rabadon's Deathcap: [+−±][\d.]+% poke, [+−±][\d.]+% all-in, [+−±][\d.]+% teamfights$/);
+    assert.match(tl.b, /^vs Shadowflame: /);
+    const poke = cmp.scenarios.find((s) => s.key === 'poke');
+    if (poke.winner === 'a') assert.ok(tl.a.includes('+') && tl.b.includes('−'));
+
+    // Ansicht für die Champ Select
+    const o = (id, name, gold, min) => ({ id, name, icon: `i/${id}.png`, gold, min });
+    const order = {
+      steps: [
+        { key: 'item1', label: '1st item', options: [o(6655, "Luden's Echo", 2750, 11), o(2503, 'Blackfire Torch', 2800, 12)] },
+        { key: 'item2', label: '2nd item', options: [o(4645, 'Shadowflame', 3200, 21), o(3089, "Rabadon's Deathcap", 3600, 22)] },
+      ],
+      boots: [o(3020, "Sorcerer's Shoes", 1100, 14)],
+    };
+    const champ = { id: 61, name: 'Orianna', ddId: 'Orianna' };
+    assert.deepEqual(matchNeeded(order, slotsFrom(order)).sort(), [2503, 3020, 3089, 4645, 6655].sort());
+    const base = { champ, order, priority: 'QWE', runeData, kit: orianna, itemData: IT };
+    assert.equal(deepMatch({ ...base, champ: { id: 86, name: 'Garen', ddId: 'Garen' } }).state, 'unsupported');
+    assert.equal(deepMatch({ ...base, kit: undefined }).state, 'loading');
+    assert.equal(deepMatch({ ...base, itemData: null }).state, 'no-data');
+    assert.equal(deepMatch({ ...base, order: { steps: [] } }).state, 'no-options');
+    const dm = deepMatch({ ...base, enemyChamps: [zed, cait, darius] });
+    assert.equal(dm.state, 'ok');
+    assert.equal(dm.team, '2 squishies, 1 bruiser');
+    assert.equal(dm.enemiesKnown, 3);
+    assert.deepEqual(dm.rows.map((r) => [r.slot, r.level, r.enemyItems]), [[0, 9, 1], [1, 11, 2]], 'Gegner mit so vielen Items wie du');
+    assert.ok(dm.rows.every((r) => r.text && r.tips.a.startsWith('vs ') && r.kills));
+    // ohne bekannte Gegner: allgemeines Fazit statt Gegner-Zeile
+    const blind = deepMatch(base);
+    assert.equal(blind.enemiesKnown, 0);
+    assert.equal(blind.team, null);
+    assert.ok(blind.rows.every((r) => r.kills === null && r.text.length > 10));
+  }
+
+  // ================= Deeper Item Thinking: Phase 5 (Assassinen, physischer Schaden) =================
+  {
+    const { simulate } = require('../src/theorycraft/sim');
+    const { COMBOS } = require('../src/theorycraft/combos');
+    const { spellValue, evaluate } = require('../src/theorycraft/calc');
+    const { casterStats, effectiveArmor, mrMultiplier, growth, championBase } = require('../src/theorycraft/stats');
+    const { compareItems } = require('../src/theorycraft/compare');
+    const { explain } = require('../src/theorycraft/explain');
+    const { enemyProfile } = require('../src/theorycraft/enemies');
+    const { parseRunes, RUNE } = require('../src/theorycraft/runes');
+    const IT = require('./fixtures/theorycraft/items.json');
+    const runeData = parseRunes(require('./fixtures/theorycraft/perks.json'));
+    const kitOf = (name) => require(`./fixtures/theorycraft/${name.toLowerCase()}.json`);
+    const close = (a, b, eps = 1) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
+    const zed = kitOf('Zed');
+    const one = (o = {}) => [{ hp: 1e6, mr: 0, armor: 0, immortal: true, ...o }];
+
+    // Grundwerte aus der Champion-Datei
+    assert.equal(zed.base.ad, 63);
+    close(championBase(zed, 11).ad, growth(63, 3.4, 11), 1e-3);
+    // AD-Items: Werte und Lethality aus den Datenwerten
+    assert.equal(IT[6699].stats.ad, 55);
+    assert.equal(IT[6699].stats.lethality, 10);
+    close(IT[6694].stats.armorPenPct, 0.35, 1e-3);
+    const st = casterStats([IT[6699], IT[6694]], { baseAd: 100 });
+    assert.equal(st.bonusAd, 100);
+    assert.equal(st.ad, 200);
+    assert.equal(st.lethality, 25);
+    // Rüstung: erst %, dann Lethality, nie unter 0
+    assert.equal(effectiveArmor(100, { armorPenPct: 0.35, lethality: 25 }), 40);
+    assert.equal(effectiveArmor(20, { lethality: 30 }), 0);
+
+    // neue Formel-Bausteine
+    const khz = kitOf('Khazix');
+    assert.deepEqual(khz.Q.effects[0].slice(1, 6), [80, 105, 130, 155, 180], 'Effect Amounts gelesen');
+    close(spellValue(khz.Q, 'BaseDamage', { rank: 3, stats: { bonus_ad: 100 } }), 130 + 1.05 * 100, 1e-3);
+    close(spellValue(khz.Q, 'IsoDamage', { rank: 3, stats: { bonus_ad: 100 } }), (130 + 105) * 2.1, 1e-3);
+    close(spellValue(khz.passive, 'TotalDamage', { level: 1, stats: { bonus_ad: 0 } }), 15, 1e-3); // Liste ab Level 1
+    const byLevelList = { calcs: { X: { __type: 'GameCalculation', mFormulaParts: [{ __type: 'ByCharLevelFormulaCalculationPart', values: [0, 68, 72, 76] }] } }, values: {} };
+    assert.equal(spellValue(byLevelList, 'X', { level: 2 }), 72, 'Liste mit ungenutzter 0: Index = Level');
+    // Zeds Passiv: % max. Leben des Ziels über eine verwiesene Unterformel (Level 11: 7,5 %)
+    close(spellValue(zed.passive, 'TotalDamage', { level: 11, stats: { target: { maxHp: 2000 } } }), 150, 1e-3);
+    assert.throws(() => evaluate({ X: { __type: 'GameCalculation', mFormulaParts: [{ __type: 'EffectValueCalculationPart', mEffectIndex: 9 }] } }, 'X', { values: {}, effects: [] }), /effect value/);
+
+    // physischer Schaden mit Rüstung und Lethality
+    const autoOnly = { main: 'Q', priority: 'QWE', profile: 'ad', steps: [{ slot: 'auto', delay: 0 }] };
+    const a0 = simulate({ kit: zed, combo: autoOnly, level: 1, items: [], targets: one() });
+    assert.equal(a0.total, 63, 'Auto-Attack = AD');
+    const a1 = simulate({ kit: zed, combo: autoOnly, level: 1, items: [], targets: one({ armor: 100 }) });
+    assert.equal(a1.total, Math.round(63 / 2), '100 Rüstung halbiert');
+    const a2 = simulate({ kit: zed, combo: autoOnly, level: 1, items: [IT[6694]], targets: one({ armor: 100 }) });
+    close(a2.total, (63 + 45) * mrMultiplier(100 * 0.65 - 15), 1);
+    // Adaptive Force wird bei AD-Champions zu AD (9 -> 5,4)
+    const sh = simulate({ kit: zed, combo: autoOnly, level: 1, targets: one(), runes: { shards: 2, data: runeData } });
+    close(sh.stats.ad, 63 + 10.8, 1);
+
+    // Lich Bane: Spellblade nach einer Fähigkeit, einmal pro Abklingzeit
+    const lb = kitOf('Leblanc');
+    const sb = { main: 'Q', priority: 'QWE', steps: [{ slot: 'Q', calc: 'Damage', targets: 'one', delay: 0 }, { slot: 'auto', delay: 0.2 }, { slot: 'auto', delay: 0.6 }] };
+    const lbr = simulate({ kit: lb, combo: sb, level: 9, items: [IT[3100]], targets: one() });
+    close(lbr.bySource['Lich Bane'], 0.75 * championBase(lb, 9).ad + 0.45 * 100, 1);
+    // Voltaic Cyclosword: einmal pro Kampf 8 % des aktuellen Lebens, dazu Lethality
+    const vz = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, items: [IT[6699]], targets: [{ hp: 2000, mr: 30, armor: 0 }] });
+    assert.ok(vz.bySource['Voltaic Cyclosword'] > 0 && vz.bySource['Voltaic Cyclosword'] < 160);
+    // Zed R: Markierung platzt mit einem Anteil des Schadens in der Zwischenzeit
+    const markOnly = { ...COMBOS.Zed, steps: COMBOS.Zed.steps.filter((s) => s.slot === 'R' && !s.from) };
+    const withRest = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, targets: one() });
+    const alone = simulate({ kit: zed, combo: markOnly, level: 11, targets: one() });
+    assert.ok(withRest.bySource['R (Death Mark)'] > alone.bySource['R (Death Mark)'] + 100, 'Schaden während der Markierung verstärkt R');
+    close(alone.total, championBase(zed, 11).ad, 1);
+    // Zeds Passiv nur gegen Ziele unter 50 %
+    const zLow = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, targets: [{ hp: 2000, current: 900, mr: 0, armor: 0 }] });
+    assert.ok(zLow.bySource.Passive > 0);
+    const zHigh = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, targets: one() });
+    assert.equal(zHigh.bySource.Passive, undefined);
+
+    // Kha'Zix: Isolation nur gegen ein einzelnes Ziel
+    const iso = simulate({ kit: khz, combo: COMBOS.Khazix, level: 11, targets: one(), only: 'Q' });
+    const pair = simulate({ kit: khz, combo: COMBOS.Khazix, level: 11, targets: [...one(), ...one()], only: 'Q' });
+    close(iso.bySource.Q, pair.bySource.Q * 2.1, 2);
+    // Diana R: mehr Schaden pro weiterem Champion
+    const di = kitOf('Diana');
+    const r1 = simulate({ kit: di, combo: COMBOS.Diana, level: 11, targets: one(), only: 'R' });
+    const r3 = simulate({ kit: di, combo: COMBOS.Diana, level: 11, targets: [...one(), ...one(), ...one()], only: 'R' });
+    close(r3.bySource.R / 3 - r1.bySource.R, 2 * spellValue(di.R, 'RMultiHitAmplification', { rank: 2, stats: { ap: 0 } }), 1);
+    // Evelynn W senkt die Magieresistenz prozentual
+    const ev = kitOf('Evelynn');
+    const noW = { ...COMBOS.Evelynn, steps: COMBOS.Evelynn.steps.filter((s) => s.slot !== 'W') };
+    const withW = simulate({ kit: ev, combo: COMBOS.Evelynn, level: 11, targets: one({ mr: 100 }) });
+    const withoutW = simulate({ kit: ev, combo: noW, level: 11, targets: one({ mr: 100 }) });
+    assert.ok(withW.bySource.E > withoutW.bySource.E * 1.1);
+    // Evelynn R: Krit unter 30 % Leben
+    const evLow = simulate({ kit: ev, combo: COMBOS.Evelynn, level: 11, targets: [{ hp: 1e6, current: 2e5, mr: 0, immortal: true }], only: 'R' });
+    const evHigh = simulate({ kit: ev, combo: COMBOS.Evelynn, level: 11, targets: one(), only: 'R' });
+    close(evLow.bySource.R, evHigh.bySource.R * 2.4, 2);
+
+    // Items gegen Rüstung und Leben
+    const bc = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, items: [IT[3071]], targets: one({ armor: 100 }) });
+    const noBc = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, items: [{ ...IT[3071], id: 1 }], targets: one({ armor: 100 }) });
+    assert.ok(bc.total > noBc.total, 'Black Cleaver senkt die Rüstung');
+    const col = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, items: [IT[6676]], targets: [{ hp: 1600, mr: 30, armor: 60 }] });
+    if (col.targets[0].dead) assert.ok(col.bySource['The Collector'] >= 0);
+    const ldrTank = simulate({ kit: zed, combo: autoOnly, level: 1, items: [IT[3036]], targets: one({ bonusHp: 1500 }) });
+    close(ldrTank.bySource["Lord Dominik's Regards"], ldrTank.total - ldrTank.total / 1.15, 1);
+    // Electrocute ist bei Zed physisch und zählt Angriffe
+    const elec = simulate({ kit: zed, combo: COMBOS.Zed, level: 11, items: [IT[6699]], targets: one({ armor: 0, mr: 1000 }), runes: { keystone: RUNE.ELECTROCUTE, data: runeData } });
+    assert.ok(elec.bySource.Electrocute > 100, 'MR 1000 bremst physischen Electrocute nicht');
+    assert.equal(runeData[RUNE.ELECTROCUTE].adRatio, 0.1);
+
+    // Vergleich: AD-Champions rechnen mit Rüstung, Texte nennen Rüstung
+    const cmp = compareItems({ kit: zed, combo: COMBOS.Zed, level: 11, baseItems: [IT[3111]], a: { item: IT[6699], name: 'Voltaic Cyclosword', gold: 3000 }, b: { item: IT[2520], name: 'Bastionbreaker', gold: 3000 } });
+    assert.equal(cmp.damageProfile, 'physical');
+    assert.ok(cmp.context.assumptions.includes('1 Lethality = 1 armor penetration'));
+    assert.ok(!cmp.context.assumptions.includes('no auto attacks'));
+    assert.equal(cmp.breakpoints[0].armor, 60);
+    assert.match(explain(cmp).breakpoints[0].text, /60 armor/);
+    const mage = compareItems({ kit: kitOf('Syndra'), combo: COMBOS.Syndra, level: 11, a: { item: IT[6655], name: 'L' }, b: { item: IT[2503], name: 'B' } });
+    assert.equal(mage.damageProfile, 'magic');
+    assert.match(explain(mage).breakpoints[0].text, /30 MR/);
+    // Gegnerprofil mit Rüstung
+    const malph = enemyProfile({ id: 54, name: 'Malphite', tags: ['Tank'], base: { hp: 665, hpperlevel: 104, mr: 28, mrperlevel: 2.05, armor: 37, armorperlevel: 4.95 } }, { level: 11, items: 2 });
+    assert.equal(malph.armor, Math.round(growth(37, 4.95, 11) + 60));
+    assert.ok(malph.bonusHp >= 800);
   }
 
   // ================= Hover-Texte aus Riots HTML =================

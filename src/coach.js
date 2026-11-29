@@ -1,4 +1,4 @@
-// Coach: Stärken und Schwächen über die letzten eigenen Spiele auf Summoner's Rift.
+// Coach: Stärken und Schwächen über die letzten eigenen Ranked-Spiele (Solo/Duo und Flex), gesamt und pro Lane.
 // Jedes Spiel wird einmal aus dem Client geladen (Match + Timeline), auf wenige Werte verdichtet und auf der
 // Festplatte gemerkt. Verglichen wird vor allem mit dem direkten Lane-Gegner: Er spielt im selben Rang,
 // deshalb braucht es keine fremden Durchschnittswerte.
@@ -149,7 +149,7 @@ function closing(games) {
   return out;
 }
 
-function coachView(summaries, { champs }) {
+function coachView(summaries, { champs, role = null }) {
   const games = summaries.filter(Boolean).sort((a, b) => (b.at || 0) - (a.at || 0));
   const n = games.length;
   if (!n) return { state: 'empty', games: 0 };
@@ -184,6 +184,7 @@ function coachView(summaries, { champs }) {
 
   return {
     state: 'ok',
+    role, roleName: POS_NAME[role] || null,
     games: n, wins, wr: Math.round((wins / n) * 100),
     mainRole, mainRoleName: POS_NAME[mainRole] || null, roles: Object.entries(roleCount).map(([pos, c]) => ({ pos, name: POS_NAME[pos], games: c })).sort((a, b) => b.games - a.games),
     tiles: { kda: avg((g) => g.kda), csm: avg((g) => (g.pos === 'utility' ? null : g.csm)), gold15: avg((g) => g.gold15), deaths15: avg((g) => g.deaths15), kp: avg((g) => g.kp) },

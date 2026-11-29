@@ -1,0 +1,366 @@
+{
+ "patch": "16.23",
+ "champion": "Orianna",
+ "Q": {
+  "key": "OrianaIzunaCommand",
+  "cooldown": [
+   7,
+   7,
+   6,
+   5,
+   4,
+   3,
+   3
+  ],
+  "values": {
+   "BaseDamage": [
+    30,
+    60,
+    90,
+    120,
+    150,
+    180,
+    210
+   ],
+   "ReducedDamagePercent": [
+    0.699999988079071,
+    0.699999988079071,
+    0.699999988079071,
+    0.699999988079071,
+    0.699999988079071,
+    0.699999988079071,
+    0.699999988079071
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.6000000238418579,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "ReducedDamage": {
+    "mMultiplier": {
+     "mDataValue": "ReducedDamagePercent",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mModifiedGameCalculation": "TotalDamage",
+    "__type": "GameCalculationModified"
+   }
+  }
+ },
+ "W": {
+  "key": "OrianaDissonanceCommand",
+  "cooldown": [
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7
+  ],
+  "values": {
+   "BaseDamage": [
+    30,
+    70,
+    110,
+    150,
+    190,
+    230,
+    270
+   ],
+   "APRatio": [
+    0.8500000238418579,
+    0.8500000238418579,
+    0.8500000238418579,
+    0.8500000238418579,
+    0.8500000238418579,
+    0.8500000238418579,
+    0.8500000238418579
+   ],
+   "SlowAmount": [
+    0.15000000596046448,
+    0.20000000298023224,
+    0.25,
+    0.30000001192092896,
+    0.3499999940395355,
+    0.4000000059604645,
+    0.44999998807907104
+   ],
+   "HasteAmount": [
+    0.15000000596046448,
+    0.20000000298023224,
+    0.25,
+    0.30000001192092896,
+    0.3499999940395355,
+    0.4000000059604645,
+    0.44999998807907104
+   ],
+   "FieldDuration": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "SlowAndHasteDuration": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "E": {
+  "key": "OrianaRedactCommand",
+  "cooldown": [
+   9,
+   9,
+   9,
+   9,
+   9,
+   9,
+   9
+  ],
+  "values": {
+   "ShieldAmount": [
+    20,
+    55,
+    90,
+    125,
+    160,
+    195,
+    230
+   ],
+   "DefenseBonus": [
+    0,
+    6,
+    12,
+    18,
+    24,
+    30,
+    36
+   ],
+   "BaseDamage": [
+    30,
+    60,
+    90,
+    120,
+    150,
+    180,
+    210
+   ],
+   "ShieldDuration": [
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5,
+    2.5
+   ]
+  },
+  "calcs": {
+   "TotalDamageTooltip": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.30000001192092896,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "TotalShieldTooltip": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "ShieldAmount",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 0.44999998807907104,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "R": {
+  "key": "OrianaDetonateCommand",
+  "cooldown": [
+   110,
+   110,
+   95,
+   80,
+   80,
+   80,
+   80
+  ],
+  "values": {
+   "Damage": [
+    100,
+    225,
+    350,
+    475,
+    600,
+    725,
+    850
+   ],
+   "AoERadius": [
+    415,
+    415,
+    415,
+    415,
+    415,
+    415,
+    415
+   ],
+   "StunDuration": [
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mFormulaParts": [
+     {
+      "mDataValue": "Damage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mCoefficient": 1.100000023841858,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "passive": {
+  "key": "OriannaP",
+  "cooldown": null,
+  "values": {
+   "StackMult": [
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448
+   ],
+   "StackCount": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "StackDuration": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "APRatio": [
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448,
+    0.15000000596046448
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mSimpleTooltipCalculationDisplay": 6,
+    "DamageType": 1,
+    "mFormulaParts": [
+     {
+      "mStartValue": 10,
+      "mEndValue": 50,
+      "__type": "ByCharLevelInterpolationCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "StackDamage": {
+    "mMultiplier": {
+     "mDataValue": "StackMult",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mModifiedGameCalculation": "TotalDamage",
+    "__type": "GameCalculationModified"
+   },
+   "StackDamageMax": {
+    "mMultiplier": {
+     "mPart1": {
+      "mDataValue": "StackMult",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     "mPart2": {
+      "mNumber": 2,
+      "__type": "NumberCalculationPart"
+     },
+     "__type": "ProductOfSubPartsCalculationPart"
+    },
+    "mSimpleTooltipCalculationDisplay": 6,
+    "mModifiedGameCalculation": "TotalDamage",
+    "__type": "GameCalculationModified"
+   }
+  }
+ }
+}

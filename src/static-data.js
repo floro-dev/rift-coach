@@ -76,6 +76,8 @@ function normalizeChampions(raw, version) {
       info: c.info,
       range: c.stats?.attackrange ?? null,
       moveSpeed: c.stats?.movespeed ?? null,
+      // Grundwerte für Deeper Item Thinking (Zielprofile der Gegner)
+      base: c.stats ? { hp: c.stats.hp, hpperlevel: c.stats.hpperlevel, mr: c.stats.spellblock, mrperlevel: c.stats.spellblockperlevel, armor: c.stats.armor, armorperlevel: c.stats.armorperlevel } : null,
       icon: `${DDRAGON}/cdn/${version}/img/champion/${c.image.full}`,
     };
   }
@@ -119,7 +121,7 @@ function normalizeSpells(raw, version) {
 async function loadStatic(cacheDir, fetchImpl = fetch) {
   fs.mkdirSync(cacheDir, { recursive: true });
   const newestCached = () => {
-    const files = fs.readdirSync(cacheDir).filter((f) => /^static6-[\d.]+\.json$/.test(f));
+    const files = fs.readdirSync(cacheDir).filter((f) => /^static[678]-[\d.]+\.json$/.test(f)); // 6/7 = ältere Versionen ohne (alle) Grundwerte, nur als Notlösung offline
     files.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     return files.length ? JSON.parse(fs.readFileSync(path.join(cacheDir, files[files.length - 1]), 'utf8')) : null;
   };
@@ -135,7 +137,7 @@ async function loadStatic(cacheDir, fetchImpl = fetch) {
 
   const version = versions[0];
   const patches = [...new Set(versions.map(patchOf))];
-  const file = path.join(cacheDir, `static6-${version}.json`);
+  const file = path.join(cacheDir, `static8-${version}.json`);
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {}

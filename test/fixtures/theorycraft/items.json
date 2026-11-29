@@ -1,0 +1,1532 @@
+{
+ "1026": {
+  "id": 1026,
+  "stats": {
+   "ap": 45,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {},
+  "calcs": {}
+ },
+ "1058": {
+  "id": 1058,
+  "stats": {
+   "ap": 65,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {},
+  "calcs": {}
+ },
+ "2503": {
+  "id": 2503,
+  "stats": {
+   "ap": 80,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 20,
+   "hp": 0,
+   "mana": 600
+  },
+  "values": {
+   "BurnFlatDamagePerSecond": 20,
+   "APRatio": 0.019999999552965164,
+   "BurnDuration": 3,
+   "MonsterDamageBonus": 20,
+   "TickFrequency": 0.5,
+   "APPerStack": 0.03999999910593033,
+   "MinionDPS": 20,
+   "MinionAP": 0.019999999552965164,
+   "MonsterDPS": 40,
+   "MonsterAP": 0.019999999552965164
+  },
+  "calcs": {
+   "BurnDamagePerSecondCalc": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BurnFlatDamagePerSecond",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MinionBurnCalc": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "{9adc0c64}",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "MinionAP",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MonsterBurnCalc": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "{afd69c5a}",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "{434396e0}",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "2520": {
+  "id": 2520,
+  "stats": {
+   "ap": 0,
+   "ad": 55,
+   "lethality": 18,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "LethalityAmount": 18,
+   "Cooldown": 20,
+   "TakedownWindow": 3,
+   "BuffDuration": 25000,
+   "RangeModifier": 0.800000011920929,
+   "DoTDuration": 3,
+   "AbilityDamageRangeMod": 0.5
+  },
+  "calcs": {
+   "DamageCalc": {
+    "mFormulaParts": [
+     {
+      "mNumber": 300,
+      "__type": "NumberCalculationPart"
+     },
+     {
+      "mStat": 29,
+      "mCoefficient": 25,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mDataValue": "{a99340ef}",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   },
+   "AbilityDamageCalc": {
+    "mFormulaParts": [
+     {
+      "mNumber": 40,
+      "__type": "NumberCalculationPart"
+     },
+     {
+      "mStat": 29,
+      "mCoefficient": 1.5,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mDataValue": "{d62bdfef}",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   }
+  }
+ },
+ "3003": {
+  "id": 3003,
+  "stats": {
+   "ap": 70,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 25,
+   "hp": 0,
+   "mana": 600
+  },
+  "values": {
+   "ManaPerCharge": 5,
+   "ManaChargeAmmoCD": 8,
+   "ManaChargeMaxAmmo": 5,
+   "MaxMana": 360,
+   "InternalCDPerCastID": 6.5,
+   "APFromMana": 0.009999999776482582
+  },
+  "calcs": {}
+ },
+ "3020": {
+  "id": 3020,
+  "stats": {
+   "ap": 0,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 12,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "FeatsMPen": 2
+  },
+  "calcs": {}
+ },
+ "3036": {
+  "id": 3036,
+  "stats": {
+   "ap": 0,
+   "ad": 35,
+   "lethality": 0,
+   "armorPenPct": 0.3499999940395355,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "MaxBonusDamagePercent": 0.15000000596046448,
+   "MaxBonusHealth": 1500
+  },
+  "calcs": {}
+ },
+ "3040": {
+  "id": 3040,
+  "stats": {
+   "ap": 70,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 25,
+   "hp": 0,
+   "mana": 1000
+  },
+  "values": {
+   "APFromMana": 0.019999999552965164,
+   "HealthThreshold": 0.30000001192092896,
+   "ShieldDuration": 3,
+   "LifelineCooldown": 90,
+   "Cooldown": 90
+  },
+  "calcs": {
+   "ShieldValue": {
+    "mFormulaParts": [
+     {
+      "mCoefficient": 0.18000000715255737,
+      "__type": "AbilityResourceByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "BonusAPCalc": {
+    "tooltipOnly": true,
+    "mFormulaParts": [
+     {
+      "mCoefficient": 0.019999999552965164,
+      "mStatFormula": 2,
+      "__type": "AbilityResourceByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "3071": {
+  "id": 3071,
+  "stats": {
+   "ap": 0,
+   "ad": 45,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 20,
+   "hp": 400,
+   "mana": 0
+  },
+  "values": {
+   "DebuffDuration": 6,
+   "MoveSpeedBonus": 20,
+   "MoveSpeedDuration": 2,
+   "InternalCD": 0.009999999776482582,
+   "MaxStacks": 5,
+   "ShredPerStack": 0.05999999865889549,
+   "RangedMod": 0.5
+  },
+  "calcs": {
+   "MSBonusSplit": {
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mFormulaParts": [
+     {
+      "mDataValue": "MoveSpeedBonus",
+      "__type": "NamedDataValueCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mDataValue": "RangedMod",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   }
+  }
+ },
+ "3089": {
+  "id": 3089,
+  "stats": {
+   "ap": 130,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "APAmp": 0.30000001192092896
+  },
+  "calcs": {}
+ },
+ "3100": {
+  "id": 3100,
+  "stats": {
+   "ap": 100,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 10,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "SpellbladeCooldown": 1.5,
+   "LichBaneAPValue": 0.44999998807907104,
+   "SpellbladeADRatio": 0.75,
+   "SheenASBuff": 0.5,
+   "Cooldown": 1.5,
+   "SpellBladeDuration": 10
+  },
+  "calcs": {
+   "SpellbladeDamage": {
+    "mFormulaParts": [
+     {
+      "mStat": 2,
+      "mStatFormula": 1,
+      "mDataValue": "SpellbladeADRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "LichBaneAPValue",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "3102": {
+  "id": 3102,
+  "stats": {
+   "ap": 105,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "Cooldown": 40
+  },
+  "calcs": {}
+ },
+ "3111": {
+  "id": 3111,
+  "stats": {
+   "ap": 0,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "FeatsMR": 5
+  },
+  "calcs": {}
+ },
+ "3116": {
+  "id": 3116,
+  "stats": {
+   "ap": 65,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 400,
+   "mana": 0
+  },
+  "values": {
+   "SlowAmount": 0.30000001192092896,
+   "SlowDuration": 1
+  },
+  "calcs": {}
+ },
+ "3118": {
+  "id": 3118,
+  "stats": {
+   "ap": 90,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 0,
+   "mana": 600
+  },
+  "values": {
+   "AOESize": 250,
+   "UltimateHaste": 20,
+   "GroundDuration": 3,
+   "BaseDamage": 60,
+   "APRatio": 0.05000000074505806,
+   "MaxRadius": 550
+  },
+  "calcs": {
+   "{8e8f7a34}": {
+    "mMultiplier": {
+     "mNumber": 0.25,
+     "__type": "NumberCalculationPart"
+    },
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MagicResistanceShred": {
+    "mFormulaParts": [
+     {
+      "mNumber": 10,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "GroundBurnDamagePerTickTooltipOnly": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "3135": {
+  "id": 3135,
+  "stats": {
+   "ap": 95,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0.4000000059604645,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {},
+  "calcs": {}
+ },
+ "3137": {
+  "id": 3137,
+  "stats": {
+   "ap": 75,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0.30000001192092896,
+   "haste": 20,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "BaseHeal": 100,
+   "HealAPRatio": 0.20000000298023224,
+   "ItemCooldown": 60,
+   "TakedownWindow": 3,
+   "Cooldown": 60
+  },
+  "calcs": {
+   "TotalHealAmount": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseHeal",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "HealAPRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "3142": {
+  "id": 3142,
+  "stats": {
+   "ap": 0,
+   "ad": 55,
+   "lethality": 18,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "LethalityAmount": 18,
+   "CombatTimer": 3,
+   "Cooldown": 45,
+   "MeleeItemCalcValueB": 20,
+   "RangedItemCalcValueB": 15,
+   "DurationNDV": 6,
+   "OOCMSndv": 20,
+   "BaseOOCMS": 20
+  },
+  "calcs": {
+   "{792cf56b}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 1,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{06387172}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 2,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "ChampRange": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mDefaultGameCalculation": "{792cf56b}",
+    "mConditionalGameCalculation": "{06387172}",
+    "mConditionalCalculationRequirements": {
+     "__type": "IsRangedCastRequirement"
+    },
+    "__type": "GameCalculationConditional"
+   },
+   "Duration": {
+    "mFormulaParts": [
+     {
+      "mNumber": 6,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mNumber": 0.6669999957084656,
+     "__type": "NumberCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   },
+   "OOCMS": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "{74ac7847}",
+      "__type": "NamedDataValueCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mNumber": 0.5,
+     "__type": "NumberCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   }
+  }
+ },
+ "3152": {
+  "id": 3152,
+  "stats": {
+   "ap": 60,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 10,
+   "hp": 350,
+   "mana": 0
+  },
+  "values": {
+   "Cooldown": 50,
+   "BaseDamage": 135,
+   "APRatio": 0.15000000596046448
+  },
+  "calcs": {
+   "FireboltDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "3157": {
+  "id": 3157,
+  "stats": {
+   "ap": 105,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "Cooldown": 120,
+   "Duration": 2.5
+  },
+  "calcs": {}
+ },
+ "3158": {
+  "id": 3158,
+  "stats": {
+   "ap": 0,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 10,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "SummonerHaste": 10,
+   "FeatsHaste": 5
+  },
+  "calcs": {}
+ },
+ "3165": {
+  "id": 3165,
+  "stats": {
+   "ap": 75,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 350,
+   "mana": 0
+  },
+  "values": {
+   "GrievousAmount": 0.4000000059604645,
+   "GrievousDuration": 3
+  },
+  "calcs": {}
+ },
+ "4629": {
+  "id": 4629,
+  "stats": {
+   "ap": 70,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 25,
+   "hp": 350,
+   "mana": 0
+  },
+  "values": {
+   "StackDuration": 4,
+   "MaxStacks": 3,
+   "MovespeedToGrant": 40,
+   "MaxMovespeedTooltip": 0.15000000596046448,
+   "ItemCooldown": 10
+  },
+  "calcs": {
+   "MoveSpeedAmount": {
+    "mFormulaParts": [
+     {
+      "mNumber": 20,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "4633": {
+  "id": 4633,
+  "stats": {
+   "ap": 70,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 350,
+   "mana": 0
+  },
+  "values": {
+   "SecondsInCombat": 4,
+   "EternityDamageIncreasePerSecond": 0.019999999552965164,
+   "EternityDamageIncreaseMax": 0.07999999821186066,
+   "BuffCounterDuration": 4,
+   "HealthToAPConversionPercent": 0.019999999552965164,
+   "MaxAPMultiplier": 0.05000000074505806,
+   "VampAmountMelee": 0.10000000149011612,
+   "VampAmountRanged": 0.05999999865889549
+  },
+  "calcs": {
+   "{1247259a}": {
+    "mFormulaParts": [
+     {
+      "mStat": 12,
+      "mStatFormula": 2,
+      "mDataValue": "HealthToAPConversionPercent",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MeleeItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "VampAmountMelee",
+      "__type": "NamedDataValueCalculationPart"
+     }
+    ],
+    "mDisplayAsPercent": true,
+    "__type": "GameCalculation"
+   },
+   "RangedItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "VampAmountRanged",
+      "__type": "NamedDataValueCalculationPart"
+     }
+    ],
+    "mDisplayAsPercent": true,
+    "__type": "GameCalculation"
+   },
+   "ChampRange": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mDefaultGameCalculation": "{792cf56b}",
+    "mConditionalGameCalculation": "{06387172}",
+    "mConditionalCalculationRequirements": {
+     "__type": "IsRangedCastRequirement"
+    },
+    "__type": "GameCalculationConditional"
+   },
+   "{792cf56b}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 1,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{06387172}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 2,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "4636": {
+  "id": 4636,
+  "stats": {
+   "ap": 90,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 25,
+   "hp": 300,
+   "mana": 0
+  },
+  "values": {
+   "MovementSpeedDuration": 1.5,
+   "PercentMovespeedGain": 0.25,
+   "TimerDuration": 30,
+   "MythicPassiveAbilityHaste": 5,
+   "BaseDamage": 125,
+   "APRatio": 0.15000000596046448
+  },
+  "calcs": {
+   "ReaperDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MythicPassiveBonus": {
+    "mMultiplier": {
+     "mDataValue": "MythicPassiveAbilityHaste",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "mFormulaParts": [
+     {
+      "Coefficient": 1,
+      "epicness": 5,
+      "__type": "ByItemEpicnessCountCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "4645": {
+  "id": 4645,
+  "stats": {
+   "ap": 110,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 15,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "HealthThreshold": 0.4000000059604645,
+   "SpellItemDamageAmp": 0.20000000298023224,
+   "DamageOverTimeAmp": 0.20000000298023224
+  },
+  "calcs": {}
+ },
+ "4646": {
+  "id": 4646,
+  "stats": {
+   "ap": 90,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 15,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "WindowDuration": 2.5,
+   "Cooldown": 30,
+   "DelayDuration": 2,
+   "GoldReward": 0,
+   "APRatio": 0.10000000149011612,
+   "DamageThreshold": 0.25,
+   "ProcMoveSpeedDuration": 1.5,
+   "ProcMoveSpeedAmount": 0,
+   "RangedProcDamageMod": 1,
+   "BaseDamage": 125
+  },
+  "calcs": {
+   "MeleeItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "RangedItemCalcValue": {
+    "mMultiplier": {
+     "mDataValue": "RangedProcDamageMod",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "mModifiedGameCalculation": "MeleeItemCalcValue",
+    "__type": "GameCalculationModified"
+   },
+   "ChampRange": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mDefaultGameCalculation": "{792cf56b}",
+    "mConditionalGameCalculation": "{06387172}",
+    "mConditionalCalculationRequirements": {
+     "__type": "IsRangedCastRequirement"
+    },
+    "__type": "GameCalculationConditional"
+   },
+   "{792cf56b}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 1,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{06387172}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 2,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "SquallDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "6653": {
+  "id": 6653,
+  "stats": {
+   "ap": 60,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 300,
+   "mana": 0
+  },
+  "values": {
+   "BurnDuration": 3,
+   "BurnPercentHealthDamage": 0.019999999552965164,
+   "DamageIncreasePerSecond": 0.019999999552965164,
+   "DamageIncreaseMax": 0.05999999865889549,
+   "TickFrequency": 0.5,
+   "MonsterDamageCap": 40,
+   "MaxDamageHPThreshold": 1250,
+   "BuffCounterDuration": 3,
+   "MaxStackNumber": 3
+  },
+  "calcs": {}
+ },
+ "6655": {
+  "id": 6655,
+  "stats": {
+   "ap": 100,
+   "ad": 0,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 10,
+   "hp": 0,
+   "mana": 600
+  },
+  "values": {
+   "Cooldown": 12,
+   "BaseDamage": 75,
+   "APRatio": 0.05000000074505806,
+   "MaxCharges": 6,
+   "RepeatDamageReduction": 0.20000000298023224,
+   "MissileRange": 650
+  },
+  "calcs": {
+   "Damage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "SingleTargetMax": {
+    "mMultiplier": {
+     "mNumber": 2,
+     "__type": "NumberCalculationPart"
+    },
+    "mModifiedGameCalculation": "Damage",
+    "__type": "GameCalculationModified"
+   }
+  }
+ },
+ "6676": {
+  "id": 6676,
+  "stats": {
+   "ap": 0,
+   "ad": 50,
+   "lethality": 10,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "LethalityAmount": 10,
+   "ExecuteThreshold": 0.05000000074505806,
+   "GoldAmount": 25
+  },
+  "calcs": {}
+ },
+ "6691": {
+  "id": 6691,
+  "stats": {
+   "ap": 0,
+   "ad": 60,
+   "lethality": 18,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "LethalityAmount": 18,
+   "MythicHasteAmount": 5,
+   "StealthDuration": 1.5,
+   "Cooldown": 30,
+   "TakedownWindow": 3,
+   "SlowAmount": 0.9900000095367432,
+   "SlowDuration": 0.25,
+   "MeleeBaseDamage": 75,
+   "MeleeBonusADRatio": 0.30000001192092896,
+   "RangedBaseDamage": 55,
+   "RangedBonusADRatio": 0.25,
+   "MythicMovespeedAmount": 5,
+   "MaxAmpAmount": 1,
+   "MinHealthThreshold": 0.30000001192092896,
+   "SpellMaxAmp": 0.1599999964237213
+  },
+  "calcs": {
+   "MeleeItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "MeleeBaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mStat": 2,
+      "mStatFormula": 2,
+      "mDataValue": "MeleeBonusADRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "ChampRange": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mDefaultGameCalculation": "{792cf56b}",
+    "mConditionalGameCalculation": "{06387172}",
+    "mConditionalCalculationRequirements": {
+     "__type": "IsRangedCastRequirement"
+    },
+    "__type": "GameCalculationConditional"
+   },
+   "RangedItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "RangedBaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mStat": 2,
+      "mStatFormula": 2,
+      "mDataValue": "RangedBonusADRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MythicPassiveMSToolTip": {
+    "mMultiplier": {
+     "mDataValue": "MythicMovespeedAmount",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "mFormulaParts": [
+     {
+      "Coefficient": 1,
+      "epicness": 5,
+      "__type": "ByItemEpicnessCountCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{792cf56b}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 1,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{06387172}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 2,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "6692": {
+  "id": 6692,
+  "stats": {
+   "ap": 0,
+   "ad": 60,
+   "lethality": 0,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "WindowDuration": 2,
+   "MeleePercMaxHP": 0.07999999821186066,
+   "RangedPercMaxHPMult": 0.625,
+   "Cooldown": 6,
+   "ShieldDuration": 2,
+   "MeleeBaseShield": 150,
+   "MeleeBonusADShieldRatio": 0.4000000059604645,
+   "RangedShieldMult": 0.5
+  },
+  "calcs": {
+   "{d02ea590}": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "MeleeBaseShield",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mStat": 2,
+      "mStatFormula": 2,
+      "mDataValue": "{e367e801}",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mDataValue": "{51df2a01}",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   },
+   "MaxHealthDamageCalc": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "{b1f09313}",
+      "__type": "NamedDataValueCalculationPart"
+     }
+    ],
+    "mDisplayAsPercent": true,
+    "mRangedMultiplier": {
+     "mDataValue": "{4b5548be}",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   }
+  }
+ },
+ "6693": {
+  "id": 6693,
+  "stats": {
+   "ap": 0,
+   "ad": 55,
+   "lethality": 22,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "LethalityAmount": 22,
+   "Cooldown": 30,
+   "MeleeBaseDamage": 85,
+   "MeleeBonusADRatio": 0,
+   "RangedBaseDamage": 65,
+   "RangedBonusADRatio": 0,
+   "BuffDuration": 4,
+   "SlowAmount": 0.9900000095367432,
+   "SlowDuration": 0.5,
+   "MissingHPPerc": 0.10000000149011612,
+   "CurrentHPPerc": 0.10000000149011612
+  },
+  "calcs": {
+   "MeleeItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "MeleeBaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mStat": 2,
+      "mStatFormula": 2,
+      "mDataValue": "MeleeBonusADRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "ChampRange": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mDefaultGameCalculation": "{792cf56b}",
+    "mConditionalGameCalculation": "{06387172}",
+    "mConditionalCalculationRequirements": {
+     "__type": "IsRangedCastRequirement"
+    },
+    "__type": "GameCalculationConditional"
+   },
+   "{792cf56b}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 1,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{06387172}": {
+    "mFormulaParts": [
+     {
+      "mNumber": 2,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "RangedItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "RangedBaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mStat": 2,
+      "mStatFormula": 2,
+      "mDataValue": "RangedBonusADRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "6694": {
+  "id": 6694,
+  "stats": {
+   "ap": 0,
+   "ad": 45,
+   "lethality": 15,
+   "armorPenPct": 0.3499999940395355,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 15,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "SlowAmount": 0.30000001192092896,
+   "SlowDuration": 1,
+   "LethalityAmount": 15,
+   "SlowThreshold": 0.5
+  },
+  "calcs": {
+   "PenCalc": {
+    "mFormulaParts": [
+     {
+      "__type": "NumberCalculationPart"
+     },
+     {
+      "mStat": 29,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "mDisplayAsPercent": true,
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "6698": {
+  "id": 6698,
+  "stats": {
+   "ap": 0,
+   "ad": 55,
+   "lethality": 18,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 10,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "LethalityAmount": 18,
+   "Cooldown": 10,
+   "CleaveRadius": 350,
+   "ActiveRadius": 450,
+   "HealthThreshold": 0.5,
+   "MaxProcPerAuto": 10
+  },
+  "calcs": {
+   "SlashDamageBase": {
+    "mFormulaParts": [
+     {
+      "mStat": 2,
+      "mCoefficient": 0.800000011920929,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "SlashDamageMax": {
+    "mFormulaParts": [
+     {
+      "mStat": 2,
+      "mCoefficient": 0.800000011920929,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "ChampRange": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mDefaultGameCalculation": "{792cf56b}",
+    "mConditionalGameCalculation": "{06387172}",
+    "mConditionalCalculationRequirements": {
+     "__type": "IsRangedCastRequirement"
+    },
+    "__type": "GameCalculationConditional"
+   },
+   "{792cf56b}": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mFormulaParts": [
+     {
+      "mNumber": 1,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "{06387172}": {
+    "mSimpleTooltipCalculationDisplay": 5,
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mFormulaParts": [
+     {
+      "mNumber": 2,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MeleeItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mStat": 2,
+      "mCoefficient": 0.4000000059604645,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "RangedItemCalcValue": {
+    "mFormulaParts": [
+     {
+      "mStat": 2,
+      "mCoefficient": 0.20000000298023224,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "CleaveDamage": {
+    "mFormulaParts": [
+     {
+      "mStat": 2,
+      "mCoefficient": 0.4000000059604645,
+      "__type": "StatByCoefficientCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mNumber": 0.5,
+     "__type": "NumberCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   }
+  }
+ },
+ "6699": {
+  "id": 6699,
+  "stats": {
+   "ap": 0,
+   "ad": 55,
+   "lethality": 10,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 10,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "PercentCurrentHPMelee": 8,
+   "PercentCurrentHPRanged": 6,
+   "LethalityBonusModMelee": 15,
+   "LethalityBonusModRanged": 12,
+   "LethalityBonusDuration": 4,
+   "LethalityAmount": 10,
+   "NonChampCap": 200
+  },
+  "calcs": {}
+ },
+ "6701": {
+  "id": 6701,
+  "stats": {
+   "ap": 0,
+   "ad": 55,
+   "lethality": 18,
+   "armorPenPct": 0,
+   "flatPen": 0,
+   "pctPen": 0,
+   "haste": 0,
+   "hp": 0,
+   "mana": 0
+  },
+  "values": {
+   "LethalityAmount": 18,
+   "SpeedBaseline": 50,
+   "SpeedKill": 200,
+   "MSDuration": 1.5,
+   "CombatTimer": 8,
+   "DamageWindowDuration": 3,
+   "RangedLethalityMultiplier": 0.45500001311302185
+  },
+  "calcs": {
+   "BonusLethalityCalc": {
+    "mExpandedTooltipCalculationDisplay": 5,
+    "mFormulaParts": [
+     {
+      "mNumber": 11,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "mRangedMultiplier": {
+     "mDataValue": "RangedLethalityMultiplier",
+     "__type": "NamedDataValueCalculationPart"
+    },
+    "__type": "{e9a3c91d}"
+   }
+  }
+ }
+}

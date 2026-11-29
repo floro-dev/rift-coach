@@ -978,6 +978,8 @@ h2 { font-family: var(--display); font-size: 14px; font-weight: 600; letter-spac
 .gtip .t-heal { color: #6fd29a; }
 .gtip .t-speed { color: #f1d27a; }
 .gtip .t-key { color: #6fd0c6; }
+.gt-deep { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: var(--accent-soft); color: var(--text); font-size: 11.5px; }
+.gt-deep span { display: block; margin-bottom: 1px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
 .gt-note { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); color: var(--text); font-size: 11.5px; }
 
 /* Spieler-Vorschläge in der Suche */
@@ -1197,7 +1199,26 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
 .plan-build { margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); animation: rise 0.5s var(--ease-out) both; }
 .pb-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .pb-head b { font-family: var(--display); font-size: 14px; font-weight: 600; }
-.pb-head .mini-btn { margin-left: auto; }
+.pb-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+/* Meta | Deeper */
+.pb-mode { display: inline-flex; padding: 2px; border-radius: 99px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+.pb-mode button { padding: 3px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 650; color: var(--muted); transition: background 0.2s, color 0.2s; }
+.pb-mode button:hover { color: var(--text); }
+.pb-mode button.on { background: var(--accent-soft); color: var(--accent); }
+/* Deeper-Zeilen: eine Zeile pro Build-Schritt */
+.pb-deep { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); animation: rise 0.4s var(--ease-out) both; }
+.pb-dhead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.pb-drow { display: grid; grid-template-columns: 62px auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; text-align: left; transition: background 0.15s; }
+.pb-drow:hover { background: rgba(255, 255, 255, 0.04); }
+.pb-drow .lbl { font-size: 11px; color: var(--faint); }
+.pb-dpair { display: inline-flex; align-items: center; gap: 5px; }
+.pb-dpair .item { width: 30px; height: 30px; border-radius: 8px; opacity: 0.55; filter: saturate(0.6); transition: opacity 0.2s; }
+.pb-dpair .item.win { opacity: 1; filter: none; box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3.5px var(--accent); }
+.pb-dpair .vs { font-size: 10.5px; color: var(--faint); }
+.pb-dtext { font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pb-dtext b { color: var(--text); font-weight: 650; margin-right: 4px; }
+.pb-dtext b.muted { color: var(--muted); }
+.pb-dwarn { color: var(--warn); font-size: 11px; white-space: nowrap; }
 .pb-grid { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
 .pb-col { display: flex; flex-direction: column; gap: 6px; }
 .pb-col .lbl { font-size: 11px; color: var(--faint); }
@@ -1232,3 +1253,66 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
   .cp-name { font-size: 26px; }
 }
 .cp-chips > .chip, .cp-chips > .pool-btn { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.coach-roles { margin-top: 14px; }
+.coach-roles button small { margin-left: 4px; font-size: 10.5px; opacity: 0.7; }
+
+/* ================= Deeper Item Thinking (Champion-Seite) ================= */
+
+#cp-deep { --dt-a: var(--accent); --dt-b: #d4ccdc; container-type: inline-size; } /* B neutral, damit es sich von jeder Akzentfarbe abhebt */
+.dt-badge { padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); }
+.dt-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.dt-levels { display: inline-flex; align-items: center; gap: 3px; }
+.dt-levels .muted { margin-right: 5px; }
+.dt-levels button { min-width: 30px; padding: 4px 7px; border-radius: 8px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.dt-levels button:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+.dt-levels button.on { background: var(--accent-soft); color: var(--accent); }
+.dt-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dt-item { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px 6px 6px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.dt-item img { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.dt-item b { display: block; font-size: 12.5px; font-weight: 650; }
+.dt-item small { font-size: 11px; color: var(--faint); }
+.dt-item.a { box-shadow: inset 3px 0 0 var(--dt-a); }
+.dt-item.b { box-shadow: inset 3px 0 0 var(--dt-b); }
+.dt-swap { width: 28px; height: 28px; border-radius: 8px; color: var(--muted); }
+.dt-swap:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.dt-others { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.dt-others .muted { margin-right: 3px; }
+.dt-others button img { width: 26px; height: 26px; border-radius: 7px; opacity: 0.75; transition: opacity 0.15s, transform 0.25s var(--spring); }
+.dt-others button:hover img { opacity: 1; transform: scale(1.08); }
+.dt-head { margin: 14px 0 10px; font-family: var(--display); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.dt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; padding-top: 4px; }
+.dt-card { position: relative; padding: 10px 9px 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); animation: rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
+.dt-card.win-a { border-color: color-mix(in srgb, var(--dt-a) 35%, transparent); }
+.dt-card.win-b { border-color: color-mix(in srgb, var(--dt-b) 35%, transparent); }
+.dt-top { display: block; }
+.dt-l { min-height: 2.6em; font-size: 11px; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dt-bars { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 5px; }
+.dt-bars i { display: block; height: 5px; width: 0; border-radius: 99px; transition: width 0.8s var(--ease-out); }
+.dt-bars i.a { background: var(--dt-a); }
+.dt-bars i.b { background: var(--dt-b); }
+.dt-n { display: flex; justify-content: space-between; gap: 6px; font-family: var(--display); font-size: 12.5px; }
+.dt-n b { font-weight: 600; }
+.dt-n b.a { color: var(--dt-a); }
+.dt-n b.b { color: var(--dt-b); }
+.dt-kill { margin-left: 3px; font-size: 10.5px; }
+/* Vorsprung als Pille auf der oberen Kante, damit das Label die volle Breite hat */
+.dt-w { position: absolute; top: -8px; right: 8px; padding: 0 6px; line-height: 15px; border-radius: 99px; background: var(--surface-solid); border: 1px solid var(--line); font-size: 10.5px; font-weight: 700; color: var(--faint); }
+.dt-card.win-a .dt-w { color: var(--dt-a); border-color: color-mix(in srgb, var(--dt-a) 35%, transparent); }
+.dt-card.win-b .dt-w { color: var(--dt-b); border-color: color-mix(in srgb, var(--dt-b) 35%, transparent); }
+.dt-sec { margin: 14px 0 6px; font-size: 11.5px; color: var(--faint); }
+.dt-bps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dt-bp { display: flex; flex-direction: column; gap: 1px; padding: 7px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); }
+.dt-bp b { font-size: 12px; }
+.dt-bp small { font-size: 10.5px; color: var(--faint); }
+.dt-ks { display: flex; gap: 6px; margin-top: 4px; font-style: normal; }
+.dt-ks i { font-style: normal; font-weight: 700; font-size: 12px; color: var(--faint); }
+.dt-ks i.a.on { color: var(--dt-a); }
+.dt-ks i.b.on { color: var(--dt-b); }
+.dt-gold { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.dt-wins { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.dt-win { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.dt-wh { margin-bottom: 3px; font-weight: 650; color: var(--text); }
+.dt-win.a .dt-wh { color: var(--dt-a); }
+.dt-win.b .dt-wh { color: var(--dt-b); }
+.dt-warn { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--warn); font-size: 12px; }
+@container (max-width: 330px) { .dt-grid, .dt-bps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dt-wins { grid-template-columns: 1fr; } }

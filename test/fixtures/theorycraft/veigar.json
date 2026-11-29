@@ -1,0 +1,284 @@
+{
+ "patch": "16.23",
+ "champion": "Veigar",
+ "Q": {
+  "key": "VeigarBalefulStrike",
+  "cooldown": [
+   6.5,
+   6,
+   5.5,
+   5,
+   4.5,
+   4,
+   3.5
+  ],
+  "values": {
+   "APRatio": [
+    0.44999998807907104,
+    0.5,
+    0.550000011920929,
+    0.6000000238418579,
+    0.6499999761581421,
+    0.699999988079071,
+    0.75
+   ],
+   "BaseDamage": [
+    40,
+    80,
+    120,
+    160,
+    200,
+    240,
+    280
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ },
+ "W": {
+  "key": "VeigarDarkMatter",
+  "cooldown": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "values": {
+   "APRatio": [
+    0.6000000238418579,
+    0.699999988079071,
+    0.800000011920929,
+    0.8999999761581421,
+    1,
+    1.100000023841858,
+    1.2000000476837158
+   ],
+   "BaseDamage": [
+    30,
+    85,
+    140,
+    195,
+    250,
+    305,
+    360
+   ],
+   "ImpactDelay": [
+    1.2000000476837158,
+    1.2000000476837158,
+    1.2000000476837158,
+    1.2000000476837158,
+    1.2000000476837158,
+    1.2000000476837158,
+    1.2000000476837158
+   ],
+   "BaseCooldown": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  "calcs": {
+   "TotalDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  },
+  "cooldownSource": "ddragon"
+ },
+ "E": {
+  "key": "VeigarEventHorizon",
+  "cooldown": [
+   20,
+   20,
+   18.5,
+   17,
+   15.5,
+   14,
+   14
+  ],
+  "values": {
+   "StunDuration": [
+    1.25,
+    1.5,
+    1.75,
+    2,
+    2.25,
+    2.5,
+    2.75
+   ],
+   "CageDelay": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "calcs": {}
+ },
+ "R": {
+  "key": "VeigarR",
+  "cooldown": [
+   120,
+   120,
+   90,
+   60,
+   30,
+   30,
+   30
+  ],
+  "values": {
+   "APRatio": [
+    0.6000000238418579,
+    0.6499999761581421,
+    0.699999988079071,
+    0.75,
+    0.800000011920929,
+    0.8500000238418579,
+    0.8999999761581421
+   ],
+   "BaseDamage": [
+    100,
+    175,
+    250,
+    325,
+    400,
+    475,
+    550
+   ],
+   "MaxExecuteMult": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  "calcs": {
+   "MinDamage": {
+    "mFormulaParts": [
+     {
+      "mDataValue": "BaseDamage",
+      "__type": "NamedDataValueCalculationPart"
+     },
+     {
+      "mDataValue": "APRatio",
+      "__type": "StatByNamedDataValueCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   },
+   "MaxDamage": {
+    "mMultiplier": {
+     "mNumber": 2,
+     "__type": "NumberCalculationPart"
+    },
+    "mModifiedGameCalculation": "MinDamage",
+    "__type": "GameCalculationModified"
+   }
+  }
+ },
+ "passive": {
+  "key": "VeigarPassive",
+  "cooldown": null,
+  "values": {
+   "dQKillStacks": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "dAbilityStacks": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "dTakedownStacks": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "dQKillStacksLarge": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "PStacksPerDarkMatterCDR": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "DarkMatterCDRIncrement": [
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612,
+    0.10000000149011612
+   ]
+  },
+  "calcs": {
+   "APPerStack": {
+    "mFormulaParts": [
+     {
+      "mNumber": 1,
+      "__type": "NumberCalculationPart"
+     }
+    ],
+    "__type": "GameCalculation"
+   }
+  }
+ }
+}

@@ -5,7 +5,7 @@ const config = require('./config');
 const { LcuClient } = require('./lcu');
 const { DiskCache, prepareDataDir } = require('./cache');
 const { loadStatic, latestVersion, loadTraits, fallbackTrait, championDetail } = require('./static-data');
-const { championView, skillView } = require('./champion');
+const { championView, skillView, buildOrder } = require('./champion');
 const { Lolalytics, TIERS, OTP_TIER, tierLabel, validTier, REGIONS, validRegion, regionLabel } = require('./lolalytics');
 const { Pros } = require('./pros');
 const { PlayerService, playerView, profileView, mergePeak, applyOpgg, rankFromOpgg } = require('./players');
@@ -13,6 +13,9 @@ const { collectKnown, matchPlayers } = require('./suggest');
 const { LpTracker } = require('./lp');
 const { analyzePool, cleanPool, MAX_POOL } = require('./pool');
 const { CoachService, coachView } = require('./coach');
+const { TheoryService } = require('./theorycraft/service');
+const { deepView, deepMatch, matchNeeded, slotsFrom, normalizeSelection, neededItems, supported: deepSupported } = require('./theorycraft/deep');
+const { parseRunes } = require('./theorycraft/runes');
 const { RecapService, recapView } = require('./recap');
 const { LolPros, serverOf } = require('./lolpros');
 const { OpGG, allTimePeak, regionFromTag, REGION_LIST } = require('./opgg');
@@ -45,6 +48,7 @@ players.onUpdate = () => { scheduleRerender(); sendPlayer(); };
 const recaps = new RecapService({ lcu });
 let lpTrack = new LpTracker(); // Datei folgt in initData (Datenordner)
 let coach = new CoachService({ lcu }); // ebenso
+let theory = null; // Deeper Item Thinking: Spieldaten aus CommunityDragon, wird in initData angelegt
 recaps.onUpdate = () => sendRecap();
 const GRADES = ['', 'S+', 'S', 'S-', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-'];
 const END_PHASES = new Set(['PreEndOfGame', 'EndOfGame', 'WaitingForStats']);
@@ -105,6 +109,9 @@ async function initData() {
   cacheDir = prepareDataDir(app.getPath('userData'));
   state.static = await loadStatic(cacheDir);
   if (!lpTrack.file) lpTrack = new LpTracker({ file: path.join(cacheDir, 'lp-history.json') });
+  // neue Spieldaten: Champion-Seite und Champ Select (Deeper-Zeilen) neu zeichnen
+  if (!theory) theory = new TheoryService({ cacheDir, onUpdate: () => { delete state.lastSent.champ; scheduleRerender(); } });
+  state.theoryRunes = null;
   if (!coach.file) {
     coach = new CoachService({ lcu, file: path.join(cacheDir, 'coach-games.json') });
     coach.onUpdate = () => sendCoach();
@@ -386,7 +393,8 @@ function selectView(session, { inGame = false } = {}) {
   if (config.get().runeSource === 'pro' && pros.lastError) warnings.push(`Pro builds unavailable. (${pros.lastError.message})`);
   let playerInfo = null;
   try { playerInfo = playersFor(session, inGame); } catch (err) { console.error('Spieler-Analyse:', err); }
-  const view = { ...result, runes, plan, skills: skillsFor(result, D), players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
+  const skills = skillsFor(result, D);
+  const view = { ...result, runes, plan, skills, deepMatch: deepMatchFor(result, D, runes, skills), players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
   if (inGame) {
     // Im Spiel: der Plan aus der Champ Select. Aus dem Spiel selbst wird nur gelesen, ob der Ladebildschirm vorbei ist.
     view.phase = 'IN_GAME';
@@ -478,6 +486,7 @@ function champPageView() {
   const runes = runesFor({ myChampion: champ, position: pos, laneOpponent: null }, D);
   const view = championView({ champ, pos, lanes, build, detail: detail || null, runes, items: state.static.items, champs: state.static.champs, tier: lola.tier, runeData: state.static.runes, spells: state.static.spells });
   if (view.spells) view.spells = view.spells.map((s) => ({ ...s, spells: s.ids.map((id) => state.static.spells[id]).filter(Boolean) }));
+  view.deep = deepFor(champ, pos, view, runes);
   return { ...view, inPool: Boolean(poolOf()[pos]?.includes(champ.id)), poolFull: (poolOf()[pos] || []).length >= MAX_POOL, tier: lola.tier, runeSource: config.get().runeSource, data: dataStatus(dp) };
 }
 
@@ -498,17 +507,30 @@ function myForm() {
 
 // ---------- Coach: Stärken und Schwächen über die letzten Spiele ----------
 
-const COACH_GAMES = 20;
+// Nur Ranked (Solo/Duo und Flex): dort spielen beide Seiten ernsthaft, der Vergleich mit dem Lane-Gegner ist fair.
+// Der Client liefert die letzten 50 Spiele; daraus bis zu 30 Ranked-Spiele, ausgewertet gesamt und pro Lane.
+const COACH_QUEUES = new Set([420, 440]);
+const COACH_GAMES = 30;
+const COACH_POS = ['top', 'jungle', 'middle', 'bottom', 'utility'];
 function coachPageView() {
   if (!state.me?.puuid) return { state: 'no-client' };
   const data = players.get(state.me.puuid);
   if (data === undefined) return { state: 'loading', done: 0, total: COACH_GAMES };
-  const games = (data?.games || []).filter((g) => SR_QUEUES.has(g.queueId) && !(g.duration && g.duration < 300)).slice(0, COACH_GAMES);
+  const games = (data?.games || []).filter((g) => COACH_QUEUES.has(g.queueId) && !(g.duration && g.duration < 300)).slice(0, COACH_GAMES);
   const r = coach.get(games.map((g) => g.gameId), { mePuuid: state.me.puuid, champs: state.static.champs });
-  const v = coachView(r.summaries, { champs: state.static.champs });
+  const champs = state.static.champs;
+  const all = coachView(r.summaries, { champs });
   const progress = { done: r.total - r.missing, total: r.total };
-  if (v.state === 'empty' && r.missing) return { state: 'loading', ...progress };
-  return { ...v, progress, available: games.length };
+  if (all.state === 'empty') return r.missing ? { state: 'loading', ...progress } : { state: 'empty' };
+  const views = { all };
+  const roles = [{ key: 'all', name: 'All lanes', games: all.games }];
+  for (const pos of COACH_POS) {
+    const list = r.summaries.filter((g) => g.pos === pos);
+    if (!list.length) continue;
+    views[pos] = coachView(list, { champs, role: pos });
+    roles.push({ key: pos, name: POS_NAME[pos], games: list.length });
+  }
+  return { state: 'ok', views, roles, mainRole: all.mainRole, progress };
 }
 function sendCoach() {
   if (!state.coachOpen || !state.static) return;
@@ -530,7 +552,7 @@ function poolPageView() {
   const pos = po.pos;
   const pool = poolOf();
   const champ = (id) => state.static.champs[id] || null;
-  const v = analyzePool({ pos, pool: pool[pos], list: D.list(pos), buildOf: (id) => D.build(id, pos), champ, trait });
+  const v = analyzePool({ pos, pool: pool[pos], list: D.list(pos), buildOf: (id) => D.build(id, pos), champ, trait, mastery: config.get().useMastery ? state.mastery : null });
   const label = (x) => ({ ...x, gradeLabel: GRADES[x.grade] || null });
   if (v.members) v.members = v.members.map(label);
   if (v.groups) v.groups = v.groups.map((g) => ({ ...g, items: g.items.map(label) }));
@@ -539,6 +561,71 @@ function poolPageView() {
 function sendPool() {
   if (!state.poolOpen || !state.static || !lola) return;
   try { send('pool', poolPageView()); } catch (err) { console.error('Champion-Pool:', err); }
+}
+
+// Deeper Item Thinking: Items des Build-Schritts rechnerisch vergleichen (Spieldaten laden im Hintergrund)
+function deepFor(champ, pos, view, runes) {
+  try {
+    if (!deepSupported(champ)) return deepView({ champ });
+    if (view.state !== 'ok') return { state: 'loading' };
+    const slots = slotsFrom(view.order);
+    if (!slots.length) return { state: 'no-options' };
+    const selection = normalizeSelection(slots, state.deepSel?.[`${champ.id}:${pos}`] || {});
+    const need = neededItems(view.order, slots, selection);
+    const version = state.static.version;
+    if (!state.theoryRunes) state.theoryRunes = parseRunes(state.static.runes.perks);
+    const d = deepView({
+      champ, order: view.order, runePage: runes?.variants?.[0]?.page || null,
+      priority: (view.skills?.priority || []).map((p) => p.key).join(''),
+      kit: theory ? theory.kit(champ.ddId, version) : null,
+      itemData: theory ? theory.items([...new Set([...need.base, ...need.candidates])], version) : null,
+      runeData: state.theoryRunes, selection, patch: state.static.patch,
+    });
+    // Namen und Icons für die Anzeige
+    const items = state.static.items;
+    d.baseItemsInfo = (d.baseItems || []).map((id) => items[id] && { id, name: items[id].name, icon: items[id].icon }).filter(Boolean);
+    const ks = d.runes?.keystone && state.static.runes.perks[d.runes.keystone];
+    if (ks) d.runes.keystoneInfo = { name: ks.name, icon: ks.icon };
+    return d;
+  } catch (err) {
+    console.error('Deeper Item Thinking:', err);
+    return { state: 'error', message: err.message };
+  }
+}
+
+// Champ Select / Spielplan: Deeper-Zeilen gegen die echten Gegner. Gemerkt, solange sich nichts ändert,
+// weil die Ansicht bei jeder Änderung der Champ Select neu gebaut wird.
+let deepMatchMemo = { key: null, value: null };
+function deepMatchFor(result, D, runes, skills) {
+  try {
+    const champ = result.myChampion;
+    const pos = result.position;
+    if (!champ || !pos) return null;
+    if (!deepSupported(champ)) return { state: 'unsupported' };
+    const build = D.build(champ.id, pos);
+    if (build === undefined) return { state: 'loading' };
+    const order = buildOrder(build?.order, state.static.items);
+    const slots = slotsFrom(order);
+    if (!slots.length) return { state: 'no-options' };
+    const version = state.static.version;
+    if (!state.theoryRunes) state.theoryRunes = parseRunes(state.static.runes.perks);
+    const kit = theory ? theory.kit(champ.ddId, version) : null;
+    const itemData = theory ? theory.items(matchNeeded(order, slots), version) : null;
+    const enemyChamps = (result.enemyList || []).map((e) => state.static.champs[e.id]).filter(Boolean);
+    const page = runes?.variants?.[0]?.page || null;
+    const priority = (skills?.priority || []).map((p) => p.key).join('');
+    const ready = (x) => (x === undefined ? 'u' : x ? 'y' : 'n');
+    const key = [champ.id, pos, version, state.static.patch, slots.map((s) => s.options.map((o) => o.id).join('-')).join('/'), enemyChamps.map((c) => c.id).join('-'), page?.perkIds?.join('-'), priority, ready(kit), ready(itemData), itemData ? Object.keys(itemData).length : 0].join('|');
+    if (deepMatchMemo.key === key) return deepMatchMemo.value;
+    const value = deepMatch({ champ, order, runePage: page, priority, kit, itemData, runeData: state.theoryRunes, enemyChamps, patch: state.static.patch });
+    value.pos = pos;
+    value.champId = champ.id;
+    deepMatchMemo = { key, value };
+    return value;
+  } catch (err) {
+    console.error('Deeper Item Thinking (Champ Select):', err);
+    return { state: 'error', message: err.message };
+  }
 }
 
 function sendChamp() {
@@ -953,6 +1040,15 @@ ipcMain.handle('open-champion', (_e, id, pos) => {
   sendChamp();
 });
 ipcMain.handle('close-champion', () => { state.champView = null; });
+// Auswahl im Deeper-Item-Thinking-Panel (Build-Schritt, Items A/B, Level)
+ipcMain.handle('deep-select', (_e, sel) => {
+  const cv = state.champView;
+  if (!cv) return;
+  const pos = cv.pos || champPageView()?.pos;
+  state.deepSel = { ...(state.deepSel || {}), [`${cv.id}:${pos}`]: { slot: Number(sel?.slot), a: Number(sel?.a), b: Number(sel?.b), level: Number(sel?.level) } };
+  delete state.lastSent.champ;
+  sendChamp();
+});
 ipcMain.handle('open-pool', (_e, pos) => {
   const p = POSITIONS.includes(pos) ? pos : POSITIONS.includes(config.get().role) ? config.get().role : state.lastPosition || 'middle';
   state.poolOpen = { pos: p };
