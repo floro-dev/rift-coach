@@ -29,8 +29,8 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   - **Pros** – die letzten Solo-Queue-Spiele von Profispielern (pros.lol): häufigste Runenseiten,
     beliebteste Items und jedes Spiel mit Spieler, Team, KDA, Gegner, Runen, Zaubern und Items.
 - **Im Spiel:** Spielplan, Runen und Build aus der letzten Champ Select bleiben sichtbar, auch nach einem
-  Neustart der App. Im **Ladebildschirm** springt die App auf den Tab **Players** und bleibt dort bis 1:30 Spielzeit,
-  danach zurück auf den **Game plan**. Der Players-Tab bleibt jederzeit anklickbar.
+  Neustart der App. Im **Ladebildschirm** springt die App für 20 Sekunden auf den Tab **Players**,
+  danach auf den **Game plan**. Der Players-Tab bleibt jederzeit anklickbar.
 - **Lane-Gegner selbst wählen:** In der Gegnerliste über einen Gegner fahren und **vs me?** klicken. Er tauscht die
   Position mit dem geschätzten Gegner; Spielplan und Matchup-Runen richten sich danach. Nochmal klicken = wieder automatisch.
 - **Hover-Fenster:** Über Items, Runen, Beschwörerzauber und Fähigkeiten fahren zeigt Riots offizielle Beschreibung
@@ -61,6 +61,33 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
 - **Region:** zusammen mit dem Rang im Filter-Knopf oben wählbar (World = alle Server, oder EUW, EUNE, NA, KR, BR, LAN, LAS, OCE, TR, RU, JP, VN,
   SG, TW). Gilt wie der Rang für alle Statistiken: Tier-Liste, Picks, Bans, Runen, Builds, Spielplan, Champion-Seite.
   Kleine Regionen haben deutlich weniger Spiele: Die Datenlage an jeder Empfehlung zeigt das.
+- **Champion-Pool:** Eigene Champions pro Rolle (höchstens 8), über **Champion pool** in der Seitenleiste, das Feld
+  „Add a champion“ oder **Add to … pool** auf der Champion-Seite. In der Champ Select stehen sie im Tab Picks unter
+  **Your pool** zuerst (umschaltbar auf **All picks**); ist ein Champion außerhalb des Pools deutlich besser (≥ 1,5 Punkte),
+  steht er als Hinweis daneben. In der Tier-Liste tragen Pool-Champions einen Stern. Die Pool-Seite zeigt:
+  - pro Champion Rating, Winrate, **Blind safety** (nach Pickrate gewichteter Schnitt gegen die 12 häufigsten Picks der
+    Lane, in bereinigten Winrate-Punkten) sowie „Strong vs“ und „Weak vs“,
+  - die 12 häufigsten Picks der Lane mit der besten Antwort aus dem Pool (gut ab 50,8 % bereinigt),
+  - Vorschläge: Blind Pick zum Start, zweiter Blind Pick mit anderem Spielstil, Champions, die die Lücken schließen,
+    und bei reinem AD- oder AP-Pool die fehlende Schadensart.
+  Matchups kommen aus den Builds der häufigen Gegner (lolalytics); wie in der Pick-Bewertung wird jede Winrate mit
+  n / (n + 600) Richtung 50 % gezogen.
+- **Eigene Ergebnisse in der Bewertung** (Einstellung, standardmäßig an): Bilanz auf dem Champion in den letzten Spielen auf
+  Summoner's Rift (aus den letzten 50 Spielen des Clients), geglättet mit 10 gedachten Spielen bei 50 %: 7:3 = +1,5,
+  3:7 = −1,5, ab 3 Spielen, höchstens ±1,5. Auf der Pick-Karte als Chip "You 7W 3L · +1,5".
+- **Gewichte der Bewertung:** In den Einstellungen je ein Regler (0–200 %) für Counter, Synergy, Meta, Balance, Mastery
+  und eigene Ergebnisse. 100 % = Standard.
+- **Coach:** Die letzten 20 eigenen Spiele auf Summoner's Rift (Ranked, Normal, Quickplay, Clash; ohne Remakes), je
+  Spiel einmal Match und Timeline aus dem Client geladen und in `coach-data/coach-games.json` gemerkt. Verglichen wird
+  mit dem Lane-Gegner (gleicher Rang): Gold bei 15, CS bei 10, Vision; dazu Tode vor Minute 15, Tode pro Spiel,
+  Kill-Beteiligung und Schadensanteil (Ziel je nach Rolle des Spiels), Siege mit 1,5k+ Gold Vorsprung bzw. Rückstand
+  bei 15 Minuten. Bewertet wird ab 4 Spielen mit Daten; Stärken und Schwächen mit konkretem Tipp, Champions-Tabelle
+  und Spielliste mit Link zum Rückblick.
+- **Seitenleiste:** Die Rollen (All, Auto, Top, Jungle, Mid, Bot, Support) und **My profile** sitzen als Symbolleiste links.
+  Beim Drüberfahren fährt sie mit Beschriftung aus und legt sich über den Inhalt.
+- **Akzentfarbe:** In den Einstellungen per Farbrad (Farbton und Sättigung), Helligkeitsregler, acht Vorlagen oder Hex-Code.
+  Die Vorschau wirkt sofort, gespeichert wird mit Save; Cancel stellt die alte Farbe wieder her. Die Rangfarben
+  (S+ golden, S rosa, A blau) bleiben fest, damit die Tier-Liste lesbar bleibt.
 - **Immer im Vordergrund:** Pin-Knopf oben rechts oder Schalter in den Einstellungen, wirkt sofort.
 - **Rückblick nach dem Spiel:** öffnet sich nach jedem Spiel von selbst (auch später über die Startseite oder ein
   Spiel im Profil): Sieg/Niederlage, Goldvorsprung als Verlauf (größter Vorsprung, größter Rückstand, Comeback,
@@ -76,7 +103,7 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
 - **Draft:** beide Teams mit Positionen, was deinem Team fehlt, Schadensverteilung der Gegner.
 - **Startseite:** Oben die Top 3 der aktuellen Sortierung als Ladebildschirm-Karten (S+ mit Goldrahmen). Beim Start immer **All**: alle Champions, jeder auf seiner Hauptrolle. Sonst Tier-Liste der gewählten Rolle im aktuellen Patch mit Rating (S+, S, S-, A+ … D-, von lolalytics für den
   gewählten Rang), Winrate, Pick-, Banrate, Spielen und Trend zum Vorpatch. Sortierbar per Klick auf die
-  Spaltenköpfe (Tier, Win rate, Pick, Ban, Games; nochmal klicken dreht die Reihenfolge). S+ leuchtet golden,
+  Spaltenköpfe (Tier, Win rate, Pick, Ban, Games): der erste Klick zeigt immer die Besten zuerst (höchste Winrate, Pickrate …), nochmal klicken dreht die Reihenfolge. S+ leuchtet golden,
   S rosé, S- violett, A blau. Darüber das letzte eigene Spiel mit Link zum Rückblick.
 - **Champion-Seite:** Jedes Champion-Porträt in der App ist anklickbar, oben gibt es eine Suche. Die Seite zeigt
   für jede Lane des Champions (gewählter Rang, aktueller Patch):
@@ -214,6 +241,8 @@ src/champion.js      Champion-Seite (Build-Reihenfolge, Skills, Tipps, Matchups)
 src/players.js       Spieler-Analyse und Profil der Spielersuche
 src/suggest.js       Vorschläge der Spielersuche (Freunde, zuletzt mitgespielt)
 src/lp.js            LP-Gewinn/-Verlust pro eigenem Ranked-Spiel
+src/pool.js          Champion-Pool: Abdeckung der häufigen Gegner und Vorschläge
+src/coach.js         Coach: Stärken und Schwächen über die letzten Spiele
 src/lolpros.js       Profi-Erkennung über lolpros.gg
 src/recap.js         Rückblick nach dem Spiel
 src/opgg.js          Saison-Historie und Bilanz von op.gg

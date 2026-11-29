@@ -1,5 +1,5 @@
 // Objektive Pick-/Ban-Bewertung für die Champ Select. Rein und ohne Netzwerk, damit testbar.
-// Persönliche Daten (Mastery, eigener Verlauf) fließen bewusst NICHT ein.
+// Persönliche Daten (Mastery, eigene Ergebnisse) fließen nur optional und begrenzt ein (je höchstens ±1,5).
 //
 // Jeder Kandidat auf der eigenen Lane bekommt vier getrennte Teilwerte, die sich zum Gesamtscore addieren:
 //
@@ -42,6 +42,26 @@ function comfortBonus(points) {
   return Math.min(COMFORT_MAX, (COMFORT_MAX * Math.log10(points / 20000)) / Math.log10(25));
 }
 const comfortGate = (objective) => Math.max(0, Math.min(1, (objective + 2) / 2));
+
+// Eigene Ergebnisse (optional): Bilanz auf dem Champion in den letzten Spielen auf Summoner's Rift.
+// Bayes-geglättet mit 10 gedachten Spielen bei 50 %, damit 2:0 nicht wie eine sichere Stärke wirkt:
+//   7 Siege, 3 Niederlagen -> 60 % -> +1,5 · 3:7 -> −1,5 · ab 3 Spielen, höchstens ±1,5
+const FORM_MAX = 1.5;
+const FORM_PRIOR = 10;
+function formBonus(f) {
+  if (!f || f.games < 3) return 0;
+  const wr = (f.wins + FORM_PRIOR / 2) / (f.games + FORM_PRIOR);
+  return clamp((wr - 0.5) * 15, -FORM_MAX, FORM_MAX);
+}
+// Gewichte aus den Einstellungen (Faktor je Teil, 1 = Standard)
+const PART_KEYS = ['counter', 'synergy', 'meta', 'balance', 'comfort', 'form'];
+function weightsFrom(mult) {
+  const m = (k) => {
+    const v = Number(mult?.[k]);
+    return Number.isFinite(v) ? Math.max(0, Math.min(2, v)) : 1;
+  };
+  return { counter: WEIGHTS.counter * m('counter'), synergy: WEIGHTS.synergy * m('synergy'), meta: WEIGHTS.meta * m('meta'), balance: WEIGHTS.balance * m('balance'), comfort: m('comfort'), form: m('form') };
+}
 
 // Ist ein Matchup-Vorteil statistisch belegt? z-Test der Winrate gegen 50 %.
 //   'sicher' = 95 % · 'tendenz' = 80 % · 'offen' = mit dieser Spielzahl nicht von Zufall zu unterscheiden
@@ -144,7 +164,8 @@ function balanceOf(t, needs) {
 }
 
 function advise(session, ctx) {
-  const { champs, data, trait = () => null, role = 'auto', pickable = null, mastery = null, laneOpponentId = null } = ctx;
+  const { champs, data, trait = () => null, role = 'auto', pickable = null, mastery = null, laneOpponentId = null, pool = null, form = null, weights = null } = ctx;
+  const W = weightsFrom(weights);
   const champ = (id) => (id ? champs[id] || null : null);
   const { banned, allyBans, enemyBans, picked, myAction, myActionChamp } = parseSession(session);
 
@@ -238,7 +259,9 @@ function advise(session, ctx) {
   else if (lists[myPos] === undefined) pickState = 'loading';
   else if (!list) pickState = 'no-data';
   else {
-    const ids = Object.keys(list.champs).map(Number).filter((id) => list.champs[id].rank > 0 || id === myChampId);
+    // eigener Champion-Pool dieser Rolle: wird immer bewertet, auch wenn er auf der Lane selten gespielt wird
+    const poolIds = new Set(pool?.[myPos] || []);
+    const ids = Object.keys(list.champs).map(Number).filter((id) => list.champs[id].rank > 0 || id === myChampId || poolIds.has(id));
     for (const id of ids) {
       const c = champ(id);
       const m = list.champs[id];
@@ -248,12 +271,12 @@ function advise(session, ctx) {
         const r = e.rows?.get(id);
         if (!r) return { champ: e.champ, pos: e.pos, missing: true, value: 0, n: 0 };
         const wr = 100 - r[COL.wr];
-        return { champ: e.champ, pos: e.pos, wr: round1(wr), n: r[COL.n], sure: certainty(wr, r[COL.n]), value: -r[COL.d2] * weight(r[COL.n], K.matchup) * WEIGHTS.counter };
+        return { champ: e.champ, pos: e.pos, wr: round1(wr), n: r[COL.n], sure: certainty(wr, r[COL.n]), value: -r[COL.d2] * weight(r[COL.n], K.matchup) * W.counter };
       });
       const synergy = mates.map((a) => {
         const r = a.rows?.get(id);
         if (!r) return { champ: a.champ, pos: a.pos, missing: true, value: 0, n: 0 };
-        return { champ: a.champ, pos: a.pos, wr: round1(r[COL.wr]), n: r[COL.n], value: r[COL.d2] * weight(r[COL.n], K.synergy) * WEIGHTS.synergy };
+        return { champ: a.champ, pos: a.pos, wr: round1(r[COL.wr]), n: r[COL.n], value: r[COL.d2] * weight(r[COL.n], K.synergy) * W.synergy };
       });
       const bal = balanceOf(trait(id), needs);
       const prev = prevList?.champs[id];
@@ -261,8 +284,8 @@ function advise(session, ctx) {
       const parts = {
         counter: counter.reduce((s, x) => s + x.value, 0),
         synergy: synergy.reduce((s, x) => s + x.value, 0),
-        meta: m.wr != null && avg != null ? (m.wr - avg) * weight(m.games, K.meta) * nicheFactor(m.pr) * WEIGHTS.meta : 0,
-        balance: bal.value * WEIGHTS.balance,
+        meta: m.wr != null && avg != null ? (m.wr - avg) * weight(m.games, K.meta) * nicheFactor(m.pr) * W.meta : 0,
+        balance: bal.value * W.balance,
       };
 
       // Datenlage: wie viel der Draft-Werte ist durch genug Spiele gedeckt?
@@ -271,14 +294,18 @@ function advise(session, ctx) {
 
       const objective = parts.counter + parts.synergy + parts.meta + parts.balance;
       const ms = mastery ? mastery[id] || null : null;
-      const comfort = mastery ? comfortBonus(ms?.points) * comfortGate(objective) : null;
+      const comfort = mastery ? comfortBonus(ms?.points) * comfortGate(objective) * W.comfort : null;
+      const fr = form ? form[id] || null : null;
+      const formValue = form ? formBonus(fr) * W.form : null;
 
       picks.push({
         champ: c,
         current: id === myChampId,
-        score: round1(objective + (comfort || 0)),
+        inPool: poolIds.has(id),
+        score: round1(objective + (comfort || 0) + (formValue || 0)),
         objective: round1(objective),
-        parts: { counter: round1(parts.counter), synergy: round1(parts.synergy), meta: round1(parts.meta), balance: round1(parts.balance), ...(mastery ? { comfort: round1(comfort) } : {}) },
+        parts: { counter: round1(parts.counter), synergy: round1(parts.synergy), meta: round1(parts.meta), balance: round1(parts.balance), ...(mastery ? { comfort: round1(comfort) } : {}), ...(form ? { form: round1(formValue) } : {}) },
+        form: fr && fr.games ? { games: fr.games, wins: fr.wins } : null,
         mastery: ms ? { level: ms.level, points: ms.points, capped: comfortBonus(ms.points) > 0 && comfortGate(objective) < 1 } : null,
         stats: { wr: m.wr, pr: m.pr, br: m.br, games: m.games, trend: prev && prev.games >= 300 && prev.wr != null ? round1(m.wr - prev.wr) : null },
         details: {
@@ -293,6 +320,7 @@ function advise(session, ctx) {
     picks.forEach((p, i) => { p.rank = i + 1; });
     if (!picks.length) pickState = 'no-data';
   }
+  const poolPicks = picks.filter((p) => p.inPool);
   const mine = picks.find((p) => p.current) || null;
   const totalCandidates = picks.length;
 
@@ -360,6 +388,8 @@ function advise(session, ctx) {
     enemyDamage,
     pickState,
     picks: picks.slice(0, 8),
+    poolPicks: poolPicks.slice(0, 8),
+    poolSize: (pool?.[myPos] || []).length,
     mine,
     totalCandidates,
     banSuggestions: banSuggestions.slice(0, 6),
@@ -368,4 +398,4 @@ function advise(session, ctx) {
   };
 }
 
-module.exports = { advise, parseSession, assignPositions, teamNeeds, balanceOf, nicheFactor, weight, certainty, comfortBonus, comfortGate, COMFORT_MAX, WEIGHTS, K, POSITIONS, POS_NAME };
+module.exports = { formBonus, weightsFrom, PART_KEYS, FORM_MAX, advise, parseSession, assignPositions, teamNeeds, balanceOf, nicheFactor, weight, certainty, comfortBonus, comfortGate, COMFORT_MAX, WEIGHTS, K, POSITIONS, POS_NAME };

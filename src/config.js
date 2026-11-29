@@ -12,6 +12,10 @@ const DEFAULTS = {
   runeSource: 'stats', // Runen und Build: 'stats' (gewählter Rang) | 'otp' (One-Tricks) | 'pro' (Pro-Spieler)
   useMastery: true,
   useOpgg: false, // op.gg-Profilseite für Peak, echte Bilanz und weltweite Suche (Website-Auslesen, daher aus) // eigene Champion-Mastery als kleinen, begrenzten Bonus einrechnen
+  accent: '#ff5f8f', // Akzentfarbe der Oberfläche (Farbrad in den Einstellungen)
+  pool: {}, // eigener Champion-Pool pro Rolle: { middle: [championId, …], … }
+  useHistory: true, // eigene Bilanz auf dem Champion (letzte Spiele) als kleinen, begrenzten Teil der Bewertung
+  weights: {}, // Faktor je Teil der Pick-Bewertung (counter, synergy, meta, balance, comfort, form), 1 = Standard
   layout: null, // eigene Anordnung der Widgets: { zones: { zoneId: [widgetId, …] }, hidden: [widgetId, …] }
 };
 

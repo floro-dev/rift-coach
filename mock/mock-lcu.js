@@ -243,6 +243,14 @@ function timeline(gameId) {
     });
     frames.push({ timestamp: m * 60000, participantFrames, events: [] });
   }
+  // Tode als Ereignisse (für "Tode vor Minute 15" im Coach): über das Spiel verteilt, etwas mehr früh
+  g.participants.forEach((p) => {
+    for (let i = 0; i < p.stats.deaths; i++) {
+      const ts = Math.floor(Math.pow(r(), 1.2) * g.gameDuration * 1000);
+      const f = frames[Math.min(frames.length - 1, Math.floor(ts / 60000))];
+      f.events.push({ type: 'CHAMPION_KILL', timestamp: ts, victimId: p.participantId, killerId: 0 });
+    }
+  });
   return { frames };
 }
 

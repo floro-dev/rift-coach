@@ -7,56 +7,64 @@ built from millions of ranked games and updated every patch. Free, no account, n
 
 [**Download for Windows**](../../releases/latest) · [Features](#features) · [Install](#install) · [FAQ](#faq)
 
-<img src="docs/images/tierlist.png" alt="Rift Coach start screen with the tier list" width="860">
+<img src="docs/images/tierlist.png" alt="Rift Coach start screen with the tier list" width="760">
 
 </div>
 
 ## Features
 
-### Picks that fit your draft
-Every suggestion is scored on four things you can see: how it does against the enemy laner, how it pairs with your team,
-how strong it is this patch, and what your team is missing (damage type, frontline, engage). Your own mastery can add a
-small bonus, never enough to turn a bad pick into a good one.
-
-<img src="docs/images/picks.png" alt="Pick suggestions in champ select" width="860">
-
-### A game plan for your lane
-Who wins early, mid and late, and why: range, mobility, crowd control, durability. Plus what to do in each phase and
-which lanes on your team are strong early. Stays visible during the game.
-Wrong guess who you'll face? Hover an enemy and click **vs me?** to set your lane opponent yourself.
-
-<img src="docs/images/gameplan.png" alt="Matchup game plan" width="860">
-
-### Runes and spells in one click
-Most played and highest win rate pages for your champion and role, from all players, one-tricks or pros.
-**Import runes & spells** sets the page and your summoner spells in the client. Flash stays on the key you use.
-Hover any item, rune, summoner spell or ability for Riot's official description.
-
-### Know who you're playing with
-In the loading screen Rift Coach switches to **Players** and stays there until 1:30 into the game: rank, peak rank, win rate, today's record, mains,
-one-trick or first time on their champion, and a heads-up when a pro or semi-pro is in your game.
-Ranked champ select stays anonymous, as Riot intends.
-
-<img src="docs/images/players.png" alt="Player analysis in the loading screen" width="860">
-
-### Player lookup
-Start typing a name: friends and players from your recent games show up with tag and profile icon, any other player
-by `Name#Tag`. **My profile** opens your own. Win rate, KDA and best champions per queue (Solo/Duo, Flex, Normals, ARAM,
-Arena), roles, mastery and the last games, with LP won or lost for ranked games played while Rift Coach was running.
-
-<img src="docs/images/profile.png" alt="Player profile" width="860">
-
-### Recap after every game
-Gold lead over time, biggest lead and comeback, and how every player did against their lane opponent at 10 and
-15 minutes.
-
-<img src="docs/images/recap.png" alt="Post-game recap with gold graph" width="860">
-
-### Every champion, every role
-Click any champion for win rate history, build order with components, skill order, matchups and advanced tips
-pulled from the numbers. Filter everything by rank (Iron to Challenger) and region (EUW, NA, KR and more).
-
-<img src="docs/images/champion.png" alt="Champion page" width="860">
+<table>
+<tr>
+<td width="50%" valign="top">
+<h3>Picks that fit your draft</h3>
+Every suggestion is scored on four parts you can see: against the enemy picks, with your team, strength this patch, and what your team is missing (damage type, frontline, crowd control). Your mastery and your own record on the champion add a small, capped bonus.<br><br><img src="docs/images/picks.png" alt="Pick suggestions in champ select" width="100%">
+</td>
+<td width="50%" valign="top">
+<h3>A game plan for your lane</h3>
+Who wins early, mid and late, and why, with what to do in each phase. Your build sits right on top: runes, spells, starting items, core build and skill order, plus <b>Import runes</b>. Wrong lane opponent? Hover an enemy and click <b>vs me?</b>.<br><br><img src="docs/images/gameplan.png" alt="Matchup game plan with build" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Your champion pool</h3>
+Save the champions you play per role. In champ select they are rated first. The pool page shows which of the 12 most common picks in your lane you answer well, each champion's blind-pick safety, and suggestions that close the gaps.<br><br><img src="docs/images/pool.png" alt="Champion pool with coverage and suggestions" width="100%">
+</td>
+<td width="50%" valign="top">
+<h3>Coach</h3>
+Your last 20 games compared with your lane opponents, who play at your rank: gold at 15, CS at 10, early deaths, kill participation, damage share, vision, and how often you win when ahead. Strengths, and what to work on with a concrete tip.<br><br><img src="docs/images/coach.png" alt="Coach page with strengths and weaknesses" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Know who you're playing with</h3>
+In the loading screen Rift Coach shows <b>Players</b> for 20 seconds: rank, all-time peak, win rate, today's record, mains, one-trick or first time on the champion, and a heads-up when a pro is in your game. Ranked champ select stays anonymous, as Riot intends.<br><br><img src="docs/images/players.png" alt="Player analysis in the loading screen" width="100%">
+</td>
+<td width="50%" valign="top">
+<h3>Player lookup</h3>
+Start typing a name: friends and recent teammates show up with tag and icon, anyone else by <code>Name#Tag</code>. Win rate, KDA and best champions per queue, roles, mastery and the last games, with LP won or lost. <b>My profile</b> sits in the sidebar.<br><br><img src="docs/images/profile.png" alt="Player profile" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Recap after every game</h3>
+Gold lead over time, biggest lead and comeback, and how every player did against their lane opponent at 10 and 15 minutes.<br><br><img src="docs/images/recap.png" alt="Post-game recap with gold graph" width="100%">
+</td>
+<td width="50%" valign="top">
+<h3>Every champion, every role</h3>
+Win rate history, build order with components, skill order, matchups and tips pulled from the numbers. Filter everything by rank and region (EUW, NA, KR and more).<br><br><img src="docs/images/champion.png" alt="Champion page" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Make it yours</h3>
+Pick any accent color with the color wheel, set how much counter, synergy, meta, balance, mastery and your results count, and keep the window on top during champ select.<br><br><img src="docs/images/settings.png" alt="Settings with accent color wheel" width="100%">
+</td>
+<td width="50%" valign="top">
+<h3>And more</h3>
+<ul><li><b>Runes and spells in one click</b>: most played or highest win rate, from all players, one-tricks or pros. Flash stays on your key.</li><li><b>Hover tooltips</b> with Riot's official text for every item, rune, summoner spell and ability.</li><li><b>Bans</b> rated by pick chance times harm to your champion and team.</li><li><b>LP tracking</b> per ranked game while the app is running.</li><li><b>Tier list</b> with S+ to D grades, sortable by win rate, pick rate, ban rate and games.</li><li><b>Region and rank filter</b> for every statistic.</li></ul>
+</td>
+</tr>
+</table>
 
 ## Install
 

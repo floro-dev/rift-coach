@@ -261,6 +261,12 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     { Darius: 'middle', LeeSin: 'jungle', Zed: 'top' }
   );
   assert.equal(advise(mock.session(30), { ...ctx, laneOpponentId: 99999 }).laneOpponent.champ.name, 'Zed', 'unbekannte ID: automatisch');
+  // eigener Pool: Pool-Champions zuerst auswählbar, auch wenn sie in der Gesamtliste weiter unten stehen
+  const pooled = advise(mock.session(30), { ...ctx, pool: { middle: [C.Ahri] } });
+  assert.equal(pooled.poolSize, 1);
+  assert.deepEqual(pooled.poolPicks.map((p) => p.champ.name), ['Ahri']);
+  assert.ok(pooled.poolPicks[0].inPool);
+  assert.ok(!pooled.picks.find((p) => p.champ.name === 'Malzahar').inPool);
   assert.deepEqual(pick.needs, ['Magic damage', 'Frontline', 'Crowd control']);
   near(pick.enemyDamage.physical, 0.85, 0.001);
 
@@ -833,6 +839,99 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.equal(fs.readFileSync(path.join(dir, 'stats', 'lola_16.23_d2_plus_list2_top.json'), 'utf8'), '{}', 'neuere Datei im Ziel bleibt');
     assert.ok(!fs.existsSync(path.join(old, 'stats')), 'Rest im alten Ordner aufgeräumt');
     fs.rmSync(ud, { recursive: true, force: true });
+  }
+
+  // ================= Champion-Pool =================
+  {
+    const { analyzePool, cleanPool } = require('../src/pool');
+    assert.deepEqual(cleanPool({ middle: ['103', 103, 7, 'x', -1], foo: [1] }, ['top', 'middle']), { top: [], middle: [103, 7] }, 'bereinigt, ohne Doppelte');
+    const names = { 1: 'Alpha', 2: 'Bravo', 3: 'Charlie', 4: 'Delta', 5: 'Echo' };
+    const champ = (id) => (names[id] ? { id: Number(id), name: names[id] } : null);
+    const L = (rank, pr, wr, games, grade = 5) => ({ rank, pr, wr, games, grade });
+    const list = { avgWr: 50, champs: { 1: L(1, 20, 52, 20000, 2), 2: L(2, 15, 49, 15000), 3: L(3, 10, 51, 9000), 4: L(4, 5, 50, 5000), 5: L(5, 3, 53, 4000) } };
+    // Zeile = [Gegner-Kandidat, Winrate DES GEGNERS gegen ihn, d1, d2, pr, Spiele]
+    const R = (id, wr) => [id, wr, 0, 0, 1, 3000];
+    const builds = {
+      1: { enemy: { middle: [R(2, 50), R(3, 50), R(4, 50), R(5, 50)] } },
+      2: { enemy: { middle: [R(1, 56), R(3, 50), R(4, 50), R(5, 42)] } },   // Bravo schlägt Alpha, verliert gegen Echo
+      3: { enemy: { middle: [R(1, 48), R(2, 50), R(4, 50), R(5, 50)] } },   // Alpha schlägt Charlie
+      4: { enemy: { middle: [R(1, 50), R(2, 50), R(3, 50), R(5, 50)] } },
+      5: { enemy: { middle: [R(1, 50), R(2, 50), R(3, 50), R(4, 50)] } },
+    };
+    const v = analyzePool({ pos: 'middle', pool: [1], list, buildOf: (id) => builds[id], champ, trait: () => null });
+    assert.equal(v.state, 'ok');
+    assert.equal(v.loading, 0);
+    const th = Object.fromEntries(v.threats.map((t) => [t.champ.name, t]));
+    assert.equal(th.Bravo.state, 'bad', 'Alpha verliert gegen Bravo');
+    assert.equal(th.Bravo.answer.wr, 44);
+    assert.equal(th.Charlie.state, 'good', 'Alpha schlägt Charlie');
+    assert.equal(th.Alpha.answer.mirror, true, 'Spiegel-Matchup');
+    assert.equal(v.members[0].weakVs[0].champ.name, 'Bravo');
+    assert.equal(v.members[0].strongVs[0].champ.name, 'Charlie');
+    const cover = v.groups.find((g) => g.kind === 'cover');
+    assert.equal(cover.items[0].champ.name, 'Echo', 'Echo schließt die Lücke gegen Bravo');
+    assert.equal(cover.items[0].covers[0].champ.name, 'Bravo');
+    assert.ok(v.groups.find((g) => g.kind === 'blind'), 'mit einem Champion: zweiter Blind Pick');
+    // leerer Pool: Blind Picks, keine Abdeckung
+    const empty = analyzePool({ pos: 'middle', pool: [], list, buildOf: (id) => builds[id], champ });
+    assert.equal(empty.groups[0].kind, 'blind');
+    assert.ok(empty.threats.every((t) => t.state === 'none'));
+    // Daten laden noch
+    assert.equal(analyzePool({ pos: 'middle', pool: [1], list: undefined, buildOf: () => undefined, champ }).state, 'loading');
+    // Spiegel schlägt eine schlechtere Antwort: Bravo im Pool, Alpha (44 % gegen Bravo) zählt nicht als Antwort
+    const mirror = analyzePool({ pos: 'middle', pool: [1, 2], list, buildOf: (id) => builds[id], champ });
+    assert.equal(mirror.threats.find((t) => t.champ.name === 'Bravo').answer.mirror, true);
+    assert.equal(mirror.threats.find((t) => t.champ.name === 'Bravo').state, 'even');
+    const half = analyzePool({ pos: 'middle', pool: [1], list, buildOf: (id) => (id === 2 ? undefined : builds[id]), champ });
+    assert.equal(half.loading, 1);
+    assert.equal(half.threats.find((t) => t.champ.name === 'Bravo').state, 'unknown');
+  }
+
+  // ================= Eigene Ergebnisse und Gewichte =================
+  {
+    const { formBonus, weightsFrom } = require('../src/advisor');
+    assert.equal(formBonus({ games: 2, wins: 2 }), 0, 'unter 3 Spielen nichts');
+    near(formBonus({ games: 10, wins: 7 }), 1.5, 0.001);
+    near(formBonus({ games: 10, wins: 3 }), -1.5, 0.001);
+    assert.equal(formBonus({ games: 40, wins: 40 }), 1.5, 'gedeckelt');
+    near(formBonus({ games: 4, wins: 3 }), ((3 + 5) / 14 - 0.5) * 15, 0.001);
+    assert.deepEqual(weightsFrom({ meta: 0, counter: 5, synergy: 'x' }), { counter: 2, synergy: 1, meta: 0, balance: 1, comfort: 1, form: 1 }, 'Faktoren 0–2, ungültig = 1');
+    const formed = advise(mock.session(30), { ...ctx, form: { [C.Malzahar]: { games: 10, wins: 2 } } });
+    const mz = formed.picks.find((p) => p.champ.name === 'Malzahar');
+    assert.ok(mz.parts.form < 0 && mz.form.games === 10, 'schlechte eigene Bilanz senkt den Score');
+    const noMeta = advise(mock.session(30), { ...ctx, weights: { meta: 0 } });
+    assert.ok(noMeta.picks.every((p) => p.parts.meta === 0), 'Meta auf 0 %');
+  }
+
+  // ================= Coach =================
+  {
+    const { summarizeGame, coachView } = require('../src/coach');
+    const champsAll = champs;
+    const mk = (i, o) => ({ v: 1, gameId: i, at: 1000 - i, queueId: 420, duration: 1800, win: i % 2 === 0, champId: C.Ahri, pos: 'middle', oppChampId: C.Zed,
+      k: 5, d: 3, a: 6, kda: 3.7, csm: 7.5, kp: 50, dmgShare: 27, visionPm: 0.8, visionDiff: 0, gold10: 0, gold15: 0, cs10: 0, team15: 0, deaths15: 1, ...o });
+    // stark in der Lane, aber viele frühe Tode und wenig Vision
+    const games = Array.from({ length: 8 }, (_, i) => mk(i, { gold15: 600, cs10: 8, deaths15: 2, visionDiff: -7 }));
+    const v = coachView(games, { champs: champsAll });
+    assert.equal(v.state, 'ok');
+    assert.equal(v.games, 8);
+    assert.equal(v.mainRole, 'middle');
+    const keys = (list) => list.map((m) => m.key);
+    assert.ok(keys(v.strengths).includes('lane') && keys(v.strengths).includes('cs'), 'Lane und CS als Stärke');
+    assert.ok(keys(v.weaknesses).includes('early') && keys(v.weaknesses).includes('vision'), 'frühe Tode und Vision als Schwäche');
+    assert.ok(v.weaknesses.every((m) => m.text), 'jede Schwäche mit Tipp');
+    assert.equal(coachView(games.slice(0, 3), { champs: champsAll }).strengths.length, 0, 'unter 4 Spielen keine Aussage');
+    // Leads umwandeln: 4 Spiele mit großem Vorsprung, nur 1 gewonnen
+    const thrown = Array.from({ length: 6 }, (_, i) => mk(i, { team15: i < 4 ? 2500 : -300, win: i === 0 }));
+    assert.equal(coachView(thrown, { champs: champsAll }).weaknesses.find((m) => m.key === 'closing').value, 25);
+    // Zusammenfassung aus echten (Mock-)Matchdaten
+    const gm = mock.fullGame(9002);
+    const tl = mock.timeline(9002);
+    const sm = summarizeGame(gm, tl, { mePuuid: 'mock-p2', champs: champsAll });
+    assert.equal(sm.gameId, 9002);
+    assert.equal(sm.pos, 'middle');
+    assert.ok(sm.deaths15 != null && sm.deaths15 <= sm.d, 'Tode vor 15 aus der Timeline');
+    assert.ok(sm.gold15 != null && sm.team15 != null);
+    assert.equal(summarizeGame(gm, tl, { mePuuid: 'nobody', champs: champsAll }), null, 'ohne eigenen Spieler nichts');
   }
 
   // ================= Hover-Texte aus Riots HTML =================

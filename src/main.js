@@ -5,12 +5,14 @@ const config = require('./config');
 const { LcuClient } = require('./lcu');
 const { DiskCache, prepareDataDir } = require('./cache');
 const { loadStatic, latestVersion, loadTraits, fallbackTrait, championDetail } = require('./static-data');
-const { championView } = require('./champion');
+const { championView, skillView } = require('./champion');
 const { Lolalytics, TIERS, OTP_TIER, tierLabel, validTier, REGIONS, validRegion, regionLabel } = require('./lolalytics');
 const { Pros } = require('./pros');
 const { PlayerService, playerView, profileView, mergePeak, applyOpgg, rankFromOpgg } = require('./players');
 const { collectKnown, matchPlayers } = require('./suggest');
 const { LpTracker } = require('./lp');
+const { analyzePool, cleanPool, MAX_POOL } = require('./pool');
+const { CoachService, coachView } = require('./coach');
 const { RecapService, recapView } = require('./recap');
 const { LolPros, serverOf } = require('./lolpros');
 const { OpGG, allTimePeak, regionFromTag, REGION_LIST } = require('./opgg');
@@ -42,10 +44,11 @@ const players = new PlayerService({ lcu });
 players.onUpdate = () => { scheduleRerender(); sendPlayer(); };
 const recaps = new RecapService({ lcu });
 let lpTrack = new LpTracker(); // Datei folgt in initData (Datenordner)
+let coach = new CoachService({ lcu }); // ebenso
 recaps.onUpdate = () => sendRecap();
 const GRADES = ['', 'S+', 'S', 'S-', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-'];
 const END_PHASES = new Set(['PreEndOfGame', 'EndOfGame', 'WaitingForStats']);
-const PLAYERS_UNTIL = 90; // Sekunden Spielzeit: so lange bleibt der Spieler-Tab nach dem Ladebildschirm vorne
+const PLAYERS_MS = 20 * 1000; // so lange steht der Spieler-Tab ab Beginn des Ladebildschirms vorne, danach der Spielplan
 
 const state = {
   static: null,      // { version, patch, prevPatch, champs, runes, offline? }
@@ -102,6 +105,10 @@ async function initData() {
   cacheDir = prepareDataDir(app.getPath('userData'));
   state.static = await loadStatic(cacheDir);
   if (!lpTrack.file) lpTrack = new LpTracker({ file: path.join(cacheDir, 'lp-history.json') });
+  if (!coach.file) {
+    coach = new CoachService({ lcu, file: path.join(cacheDir, 'coach-games.json') });
+    coach.onUpdate = () => sendCoach();
+  }
   state.tips = null;
   send('tips', tipIndex());
   if (!lola) {
@@ -243,6 +250,16 @@ function runesFor(result, D) {
 }
 
 // Spielplan: mein Champion gegen den Lane-Gegner, dazu die frühe Lage aller Lanes.
+// Skill-Reihenfolge des eigenen Champions (für die Build-Zeile im Spielplan)
+function skillsFor(result, D) {
+  const c = result.myChampion;
+  if (!c || !result.position) return null;
+  const build = D.build(c.id, result.position);
+  if (!build?.skills) return null;
+  const detail = championDetail(cacheDir, state.static.version, c, scheduleRerender) || null;
+  return skillView(build.skills, build.order?.skillPriority, detail);
+}
+
 function gamePlanFor(result, D) {
   const me = result.myChampion;
   const opp = result.laneOpponent;
@@ -356,6 +373,9 @@ function selectView(session, { inGame = false } = {}) {
     pickable: state.pickable,
     mastery: config.get().useMastery ? state.mastery : null,
     laneOpponentId: state.laneOpponent?.key === sessionKey(session) ? state.laneOpponent.id : null,
+    pool: poolOf(),
+    form: config.get().useHistory ? myForm() : null,
+    weights: config.get().weights,
   });
   if (result.position) state.lastPosition = result.position;
   const runes = runesFor(result, D);
@@ -366,14 +386,14 @@ function selectView(session, { inGame = false } = {}) {
   if (config.get().runeSource === 'pro' && pros.lastError) warnings.push(`Pro builds unavailable. (${pros.lastError.message})`);
   let playerInfo = null;
   try { playerInfo = playersFor(session, inGame); } catch (err) { console.error('Spieler-Analyse:', err); }
-  const view = { ...result, runes, plan, players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
+  const view = { ...result, runes, plan, skills: skillsFor(result, D), players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
   if (inGame) {
     // Im Spiel: der Plan aus der Champ Select. Aus dem Spiel selbst wird nur gelesen, ob der Ladebildschirm vorbei ist.
     view.phase = 'IN_GAME';
     view.myAction = null;
     view.timeLeft = 0;
     view.loadingScreen = !state.gameLoaded;
-    view.playersFirst = !state.gameLoaded || state.gameTime < PLAYERS_UNTIL; // Spieler-Tab vorne, danach Spielplan
+    view.playersFirst = Date.now() - (state.loadingAt || 0) < PLAYERS_MS; // Spieler-Tab vorne, danach Spielplan
   }
   return view;
 }
@@ -458,7 +478,67 @@ function champPageView() {
   const runes = runesFor({ myChampion: champ, position: pos, laneOpponent: null }, D);
   const view = championView({ champ, pos, lanes, build, detail: detail || null, runes, items: state.static.items, champs: state.static.champs, tier: lola.tier, runeData: state.static.runes, spells: state.static.spells });
   if (view.spells) view.spells = view.spells.map((s) => ({ ...s, spells: s.ids.map((id) => state.static.spells[id]).filter(Boolean) }));
-  return { ...view, tier: lola.tier, runeSource: config.get().runeSource, data: dataStatus(dp) };
+  return { ...view, inPool: Boolean(poolOf()[pos]?.includes(champ.id)), poolFull: (poolOf()[pos] || []).length >= MAX_POOL, tier: lola.tier, runeSource: config.get().runeSource, data: dataStatus(dp) };
+}
+
+// Eigene Bilanz pro Champion aus den letzten Spielen auf Summoner's Rift (ohne Remakes)
+const SR_QUEUES = new Set([420, 440, 400, 430, 490, 700]);
+function myForm() {
+  const games = state.me?.puuid ? players.get(state.me.puuid)?.games : null;
+  if (!games) return null;
+  const out = {};
+  for (const g of games) {
+    if (!SR_QUEUES.has(g.queueId) || (g.duration && g.duration < 300) || g.win == null) continue;
+    const f = (out[g.championId] ||= { games: 0, wins: 0 });
+    f.games++;
+    if (g.win) f.wins++;
+  }
+  return out;
+}
+
+// ---------- Coach: Stärken und Schwächen über die letzten Spiele ----------
+
+const COACH_GAMES = 20;
+function coachPageView() {
+  if (!state.me?.puuid) return { state: 'no-client' };
+  const data = players.get(state.me.puuid);
+  if (data === undefined) return { state: 'loading', done: 0, total: COACH_GAMES };
+  const games = (data?.games || []).filter((g) => SR_QUEUES.has(g.queueId) && !(g.duration && g.duration < 300)).slice(0, COACH_GAMES);
+  const r = coach.get(games.map((g) => g.gameId), { mePuuid: state.me.puuid, champs: state.static.champs });
+  const v = coachView(r.summaries, { champs: state.static.champs });
+  const progress = { done: r.total - r.missing, total: r.total };
+  if (v.state === 'empty' && r.missing) return { state: 'loading', ...progress };
+  return { ...v, progress, available: games.length };
+}
+function sendCoach() {
+  if (!state.coachOpen || !state.static) return;
+  try { send('coach', coachPageView()); } catch (err) { console.error('Coach:', err); }
+}
+
+// ---------- Champion-Pool ----------
+
+function poolOf() {
+  return cleanPool(config.get().pool, POSITIONS);
+}
+
+function poolPageView() {
+  const po = state.poolOpen;
+  if (!po) return null;
+  lola.resetTracker();
+  const dp = resolvePatch();
+  const D = accessor(dp.patch);
+  const pos = po.pos;
+  const pool = poolOf();
+  const champ = (id) => state.static.champs[id] || null;
+  const v = analyzePool({ pos, pool: pool[pos], list: D.list(pos), buildOf: (id) => D.build(id, pos), champ, trait });
+  const label = (x) => ({ ...x, gradeLabel: GRADES[x.grade] || null });
+  if (v.members) v.members = v.members.map(label);
+  if (v.groups) v.groups = v.groups.map((g) => ({ ...g, items: g.items.map(label) }));
+  return { ...v, counts: Object.fromEntries(POSITIONS.map((p) => [p, pool[p].length])), tier: lola.tier, data: dataStatus(dp) };
+}
+function sendPool() {
+  if (!state.poolOpen || !state.static || !lola) return;
+  try { send('pool', poolPageView()); } catch (err) { console.error('Champion-Pool:', err); }
 }
 
 function sendChamp() {
@@ -480,6 +560,7 @@ function idleView() {
   const lists = lanes.map((p) => [p, D.list(p), D.prevList(p)]);
   const loading = lists.some(([, l]) => l === undefined);
   const ok = lists.filter(([, l]) => l);
+  const poolNow = poolOf();
   const rowsBy = new Map();
   for (const [p, list, prev] of ok) {
     for (const [id, c] of Object.entries(list.champs)) {
@@ -491,6 +572,7 @@ function idleView() {
         posName: POS_NAME[p],
         wr: c.wr, pr: c.pr, br: c.br, games: c.games,
         grade: c.grade || 0, gradeLabel: GRADES[c.grade] || null,
+        inPool: poolNow[p].includes(Number(id)),
         strength: (c.wr - list.avgWr) * weight(c.games, K.meta) * nicheFactor(c.pr), // wie der Meta-Wert in der Bewertung
         trend: pr && pr.games >= 300 && pr.wr != null ? Math.round((c.wr - pr.wr) * 10) / 10 : null,
       };
@@ -781,15 +863,14 @@ async function tick() {
           lcu.get('/lol-ranked/v1/current-ranked-stats').then((st) => lpTrack.start(flow.gameData.gameId, qid, st)).catch(() => {});
         }
         state.gameLoaded = false;
-        state.gameTime = 0;
+        state.loadingAt = Date.now();
         state.recapOpen = null;
       }
       if (!state.inGameSession && state.inGameFlow) state.inGameSession = sessionFromFlow(state.inGameFlow);
       // Ladebildschirm vorbei, sobald das Spiel eine Spielzeit meldet.
-      // Der Spieler-Tab bleibt danach noch bis PLAYERS_UNTIL Spielzeit vorne (Zeit zum Analysieren).
-      if (state.gameTime < PLAYERS_UNTIL && phase !== 'GameStart') {
+      if (!state.gameLoaded && phase !== 'GameStart') {
         const t = await lcu.liveGameTime();
-        if (t != null && t > 0) { state.gameLoaded = true; state.gameTime = t; }
+        if (t != null && t > 0) state.gameLoaded = true;
       }
       setStatus(state.gameLoaded ? 'In game' : 'Loading screen', 'live');
       if (state.inGameSession) {
@@ -872,6 +953,28 @@ ipcMain.handle('open-champion', (_e, id, pos) => {
   sendChamp();
 });
 ipcMain.handle('close-champion', () => { state.champView = null; });
+ipcMain.handle('open-pool', (_e, pos) => {
+  const p = POSITIONS.includes(pos) ? pos : POSITIONS.includes(config.get().role) ? config.get().role : state.lastPosition || 'middle';
+  state.poolOpen = { pos: p };
+  delete state.lastSent.pool;
+  sendPool();
+  return p;
+});
+ipcMain.handle('close-pool', () => { state.poolOpen = null; });
+ipcMain.handle('open-coach', () => { state.coachOpen = true; delete state.lastSent.coach; sendCoach(); });
+ipcMain.handle('close-coach', () => { state.coachOpen = false; });
+// Champion in den Pool einer Rolle aufnehmen oder entfernen (on = true/false)
+ipcMain.handle('pool-toggle', (_e, pos, id, on) => {
+  if (!POSITIONS.includes(pos)) return poolOf();
+  const pool = poolOf();
+  const cid = Number(id);
+  const list = pool[pos].filter((x) => x !== cid);
+  if (on && list.length < MAX_POOL) list.push(cid);
+  pool[pos] = list;
+  config.set({ pool });
+  rerender();
+  return pool;
+});
 
 ipcMain.handle('lookup-player', (_e, query) => { lookupPlayer(query); });
 ipcMain.handle('suggest-players', (_e, q) => suggestPlayers(String(q || '')).catch(() => []));
@@ -914,11 +1017,12 @@ ipcMain.handle('set-rune-source', (_e, source) => {
   return s;
 });
 ipcMain.handle('save-settings', (_e, patch) => {
+  if (patch && 'accent' in patch && !/^#[0-9a-f]{6}$/i.test(String(patch.accent))) delete patch.accent;
   const before = config.get();
   const cfg = config.set(patch);
   if (cfg.alwaysOnTop !== before.alwaysOnTop) win.setAlwaysOnTop(cfg.alwaysOnTop);
   if (cfg.leaguePath !== before.leaguePath) { lcu.creds = null; state.mastery = null; state.me = null; } // mit neuem Pfad neu verbinden
-  if (cfg.useMastery !== before.useMastery || cfg.useOpgg !== before.useOpgg) rerender();
+  if (cfg.useMastery !== before.useMastery || cfg.useOpgg !== before.useOpgg || cfg.useHistory !== before.useHistory || JSON.stringify(cfg.weights) !== JSON.stringify(before.weights)) rerender();
   return cfg;
 });
 // Sofort neu rechnen statt auf den nächsten Durchlauf zu warten (sonst spürbare Verzögerung).
@@ -931,6 +1035,8 @@ function rerender() {
     sendChamp();
     sendPlayer();
     sendRecap();
+    sendPool();
+    sendCoach();
   } catch {}
 }
 let rerenderTimer = null;

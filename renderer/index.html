@@ -13,17 +13,6 @@
     <div class="brand"><span class="mark"></span>Rift Coach</div>
     <div class="status" id="status"><i class="dot"></i><span id="status-text">Starting …</span></div>
 
-    <nav class="seg" id="roles" aria-label="Role">
-      <span class="thumb"></span>
-      <button class="press" data-role="all" title="All champions, every role">All</button>
-      <button class="press" data-role="auto" title="Role from champ select">Auto</button>
-      <button class="press" data-role="top">Top</button>
-      <button class="press" data-role="jungle">Jungle</button>
-      <button class="press" data-role="middle">Mid</button>
-      <button class="press" data-role="bottom">Bot</button>
-      <button class="press" data-role="utility">Support</button>
-    </nav>
-
     <div class="tier-pick" id="filter-pick">
       <button class="tier-btn press" id="filter-btn" title="Rank and region for all statistics">
         <span id="tier-label">Diamond II+</span><span class="rg" id="region-label">World</span>
@@ -40,11 +29,6 @@
       <input id="search" type="text" placeholder="Champion or Name#Tag" spellcheck="false" autocomplete="off">
       <div class="results" id="search-results"></div>
     </div>
-
-    <button class="me-btn press" id="btn-me" title="Open your own profile">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.6" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 13.6c.8-2.4 2.8-3.6 5.2-3.6s4.4 1.2 5.2 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-      <span>My profile</span>
-    </button>
 
     <span class="spacer"></span>
 
@@ -63,6 +47,23 @@
     </button>
   </header>
 
+  <div class="shell">
+    <nav class="rail" id="roles" aria-label="Role">
+      <button class="rail-btn press" data-role="all" aria-label="All champions"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.6" y="2.6" width="14.8" height="14.8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6.6" y="6.6" width="6.8" height="6.8" rx=".6" fill="currentColor"/></svg><span class="lbl">All champions<small>Tier list, every role</small></span></button>
+      <button class="rail-btn press" data-role="auto" aria-label="Auto"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8l1.6 4.1 4.1 1.6-4.1 1.6L10 14.2l-1.6-4.1-4.1-1.6 4.1-1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M15.5 13.2l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="currentColor"/></svg><span class="lbl">Auto<small>Role from champ select</small></span></button>
+      <span class="rail-sep"></span>
+      <button class="rail-btn press" data-role="top" aria-label="Top"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 2.5h12.2l-2.3 2.3H4.8v7.6l-2.3 2.3z" fill="currentColor"/><path d="M17.5 5.3v12.2H5.3l2.3-2.3h7.6V7.6z" fill="currentColor" opacity=".38"/><rect x="8.3" y="8.3" width="3.4" height="3.4" fill="currentColor" opacity=".38"/></svg><span class="lbl">Top</span></button>
+      <button class="rail-btn press" data-role="jungle" aria-label="Jungle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.4c1.2 4.2 1.3 10 0 15.2-1.3-5.2-1.2-11 0-15.2z" fill="currentColor"/><path d="M3.6 5.6c2.9 1.9 4.6 5.5 5.1 10.6-2.3-2.5-4.3-6-5.1-10.6z" fill="currentColor"/><path d="M16.4 5.6c-2.9 1.9-4.6 5.5-5.1 10.6 2.3-2.5 4.3-6 5.1-10.6z" fill="currentColor"/></svg><span class="lbl">Jungle</span></button>
+      <button class="rail-btn press" data-role="middle" aria-label="Mid"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 2.5h9.2l-2.3 2.3H4.8v4.6l-2.3 2.3z" fill="currentColor" opacity=".38"/><path d="M17.5 17.5H8.3l2.3-2.3h4.6v-4.6l2.3-2.3z" fill="currentColor" opacity=".38"/><path d="M15.2 2.5h2.3v2.3L4.8 17.5H2.5v-2.3z" fill="currentColor"/></svg><span class="lbl">Mid</span></button>
+      <button class="rail-btn press" data-role="bottom" aria-label="Bot"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17.5 17.5H5.3l2.3-2.3h7.6V7.6l2.3-2.3z" fill="currentColor"/><path d="M2.5 14.7V2.5h12.2l-2.3 2.3H4.8v7.6z" fill="currentColor" opacity=".38"/><rect x="8.3" y="8.3" width="3.4" height="3.4" fill="currentColor" opacity=".38"/></svg><span class="lbl">Bot</span></button>
+      <button class="rail-btn press" data-role="utility" aria-label="Support"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l1.7 1.9L10 6 8.3 4.1z" fill="currentColor"/><path d="M10 6.9l2 2.1-.9 7.6H8.9L8 9z" fill="currentColor"/><path d="M1.8 6.3h5.6l1 2-2.2 2.4H4.3l1.2-2z" fill="currentColor"/><path d="M18.2 6.3h-5.6l-1 2 2.2 2.4h1.9l-1.2-2z" fill="currentColor"/></svg><span class="lbl">Support</span></button>
+      <span class="rail-sep"></span>
+      <button class="rail-btn press" id="btn-pool" aria-label="Champion pool"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6.2" y="2.6" width="10.8" height="12.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.4 5.6v10.2a1.8 1.8 0 0 0 1.8 1.8h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M11.6 5.6l.95 1.95 2.15.3-1.55 1.5.37 2.13-1.92-1-1.92 1 .37-2.13-1.55-1.5 2.15-.3z" fill="currentColor"/></svg><span class="lbl">Champion pool<small>Your champions per role</small></span></button>
+      <button class="rail-btn press" id="btn-coach" aria-label="Coach"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".45"/><path d="M3.5 13.2 7.6 9l3 2.6 5.6-6.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.9 5h3.5v3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">Coach<small>Strengths and weaknesses</small></span></button>
+      <span class="rail-grow"></span>
+      <button class="rail-btn press" id="btn-me" aria-label="My profile"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.6 17c1-3 3.5-4.5 6.4-4.5s5.4 1.5 6.4 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="lbl">My profile</span></button>
+    </nav>
+  <div class="content">
   <div id="warnings" class="warnings"></div>
 
   <main>
@@ -112,6 +113,29 @@
       <div id="pp"></div>
     </section>
 
+    <!-- Coach -->
+    <section id="view-coach" class="view overlay-view hidden">
+      <div class="ov-bar"><button class="back press" data-back><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button></div>
+      <div id="coach"></div>
+    </section>
+
+    <!-- Champion-Pool -->
+    <section id="view-pool" class="view overlay-view hidden">
+      <div class="ov-bar"><button class="back press" data-back><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button></div>
+      <div class="pool-top">
+        <div><h1>Champion pool</h1><p class="lead">Your champions per role. In champ select Rift Coach rates them first, and here you see which common picks they answer.</p></div>
+      </div>
+      <div class="pool-bar">
+        <nav class="seg" id="pool-roles" aria-label="Role"><span class="thumb"></span><button class="press" data-pool-pos="top">Top<small class="pc" data-count-for="top"></small></button><button class="press" data-pool-pos="jungle">Jungle<small class="pc" data-count-for="jungle"></small></button><button class="press" data-pool-pos="middle">Mid<small class="pc" data-count-for="middle"></small></button><button class="press" data-pool-pos="bottom">Bot<small class="pc" data-count-for="bottom"></small></button><button class="press" data-pool-pos="utility">Support<small class="pc" data-count-for="utility"></small></button></nav>
+        <div class="pool-add" id="pool-add-box">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <input id="pool-add" type="text" placeholder="Add a champion" spellcheck="false" autocomplete="off">
+          <div class="results" id="pool-add-results"></div>
+        </div>
+      </div>
+      <div id="pool"></div>
+    </section>
+
     <!-- Rückblick nach dem Spiel -->
     <section id="view-recap" class="view overlay-view hidden">
       <div class="ov-bar"><button class="back press" data-back><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button></div>
@@ -159,6 +183,7 @@
 
         <div class="panes">
           <div class="pane" data-pane="picks">
+            <div id="pick-scope"></div>
             <div id="mine"></div>
             <div id="pick-list" class="list"></div>
             <p class="footnote" id="pick-note"></p>
@@ -182,6 +207,8 @@
       </aside>
     </section>
   </main>
+  </div>
+  </div>
 
   <dialog id="settings">
     <form id="settings-form" method="dialog">
@@ -191,8 +218,26 @@
         <small>Only needed if League is not installed in C:\Riot Games\League of Legends. Otherwise the client is found automatically.</small>
       </label>
       <label class="switch"><input type="checkbox" name="alwaysOnTop"><span class="sw"></span><span>Keep window on top<small>Rift Coach stays above other windows. Also the pin button at the top.</small></span></label>
+      <div class="accent-set">
+        <div class="as-head"><span>Accent color<small>Buttons, highlights, charts and the role bar</small></span><button type="button" class="mini-btn press" id="accent-reset">Default</button></div>
+        <div class="as-body">
+          <div class="wheel" id="accent-wheel" role="slider" aria-label="Accent color: hue and saturation" tabindex="0"><canvas width="300" height="300"></canvas><span class="knob" id="accent-knob"></span></div>
+          <div class="as-side">
+            <div class="as-label">Brightness</div>
+            <input type="range" id="accent-value" min="45" max="100" step="1" aria-label="Brightness">
+            <div class="as-label">Presets</div>
+            <div class="swatches" id="accent-swatches"></div>
+            <div class="as-hex"><span class="as-prev" id="accent-prev"></span><input type="text" id="accent-hex" maxlength="7" spellcheck="false" aria-label="Hex color"></div>
+          </div>
+        </div>
+      </div>
       <label class="switch"><input type="checkbox" name="useMastery"><span class="sw"></span><span>Factor in my champion mastery</span></label>
       <small class="setting-note">Adds at most +1.5 to a pick's score, and only when the pick fits the draft. It shrinks for weak picks and is gone below −2, so a heavily played champion never becomes a troll pick.</small>
+      <label class="switch"><input type="checkbox" name="useHistory"><span class="sw"></span><span>Factor in my results on the champion<small>Your win/loss record on the champion in your last Summoner's Rift games: at most ±1.5, from 3 games on, smoothed so a 2–0 start counts little.</small></span></label>
+      <div class="weights-set">
+        <div class="as-head"><span>Rating weights<small>How much each part counts in the pick score. 100% is the default.</small></span><button type="button" class="mini-btn press" id="weights-reset">Default</button></div>
+        <label class="wt-row"><span>Counter<small>against the enemy picks</small></span><input type="range" min="0" max="200" step="10" data-weight="counter"><b data-weight-val="counter"></b></label><label class="wt-row"><span>Synergy<small>with your team</small></span><input type="range" min="0" max="200" step="10" data-weight="synergy"><b data-weight-val="synergy"></b></label><label class="wt-row"><span>Meta<small>strength this patch</small></span><input type="range" min="0" max="200" step="10" data-weight="meta"><b data-weight-val="meta"></b></label><label class="wt-row"><span>Balance<small>damage type, frontline, crowd control</small></span><input type="range" min="0" max="200" step="10" data-weight="balance"><b data-weight-val="balance"></b></label><label class="wt-row"><span>Mastery<small>your mastery points</small></span><input type="range" min="0" max="200" step="10" data-weight="comfort"><b data-weight-val="comfort"></b></label><label class="wt-row"><span>Your results<small>your record on the champion</small></span><input type="range" min="0" max="200" step="10" data-weight="form"><b data-weight-val="form"></b></label>
+      </div>
       <label class="switch"><input type="checkbox" name="useOpgg"><span class="sw"></span><span>Use op.gg for peak ranks<small>All-time peak, real win/loss record and worldwide player search. Reads op.gg's public profile pages, which op.gg does not officially offer as an interface.</small></span></label>
       <p class="muted small">Rift Coach reads from the League client. It only writes when you press Import (a rune page named "Rift Coach", and your summoner spells in champ select). It never picks or bans. In game it only checks whether the loading screen is over; no other live game data is read.</p>
       <div class="dialog-actions">
