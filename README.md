@@ -21,7 +21,7 @@ Every suggestion is scored on four parts you can see: against the enemy picks, w
 </td>
 <td width="50%" valign="top">
 <h3>A game plan for your lane</h3>
-Who wins early, mid and late, and why, with what to do in each phase. Your build sits right on top: runes, spells, starting items, core build and skill order, plus <b>Import runes</b>. Wrong lane opponent? Hover an enemy and click <b>vs me?</b>.<br><br><img src="docs/images/gameplan.png" alt="Matchup game plan with build" width="100%">
+How to play this exact matchup: <b>Trade when …</b> and <b>Play safe when …</b>, built from both champions' real abilities ("After Zed uses W, you have about 20 s to trade"). As jungler you get a gank rating for every lane: enemy escapes, CC on your side and when to go. Plus who wins early, mid and late, and your build with <b>Import runes</b>. Wrong lane opponent? Hover an enemy and click <b>vs me?</b>.<br><br><img src="docs/images/gameplan.png" alt="Matchup game plan with build" width="100%">
 </td>
 </tr>
 <tr>

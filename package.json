@@ -1,6 +1,6 @@
 {
   "name": "rift-coach",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Champ select companion for League of Legends: picks, bans, runes, game plan, player analysis and post-game recap",
   "main": "src/main.js",
   "private": true,
