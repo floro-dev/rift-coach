@@ -18,6 +18,7 @@ const { deepView, deepMatch, matchNeeded, slotsFrom, normalizeSelection, neededI
 const { parseRunes } = require('./theorycraft/runes');
 const { abilityFacts } = require('./abilities');
 const { laneTips } = require('./lanetips');
+const { gankRatings } = require('./ganks');
 const { RecapService, recapView } = require('./recap');
 const { LolPros, serverOf } = require('./lolpros');
 const { OpGG, allTimePeak, regionFromTag, REGION_LIST } = require('./opgg');
@@ -289,9 +290,33 @@ function gamePlanFor(result, D) {
   const laneOn = Boolean(me && opp && pos && pos !== 'jungle');
   const dMe = laneOn ? championDetail(cacheDir, state.static.version, me, scheduleRerender) : null;
   const dOpp = laneOn ? championDetail(cacheDir, state.static.version, opp.champ, scheduleRerender) : null;
+  // Jungle: Gank-Bewertung pro Lane aus den Fähigkeiten aller Beteiligten (ganks.js)
+  let ganks = null;
+  if (me && pos === 'jungle') {
+    const LANES = [['top', ['top']], ['middle', ['middle']], ['bottom', ['bottom', 'utility']]];
+    const alliesOn = (ps) => result.allies.filter((a) => a.champ && !a.isMe && ps.includes(a.pos)).map((a) => a.champ);
+    const enemiesOn = (ps) => result.enemyList.filter((e) => e.champ && ps.includes(e.pos)).map((e) => e.champ);
+    const involved = [me, ...LANES.flatMap(([, ps]) => [...alliesOn(ps), ...enemiesOn(ps)])];
+    const details = new Map(involved.map((c) => [c.id, championDetail(cacheDir, state.static.version, c, scheduleRerender)]));
+    if ([...details.values()].some((d) => d === undefined)) ganks = { state: 'loading' };
+    else {
+      try {
+        const facts = (c) => (details.get(c.id) ? abilityFacts(details.get(c.id), c) : null);
+        const earlyOf = (p) => laneOverview.find((l) => l.pos === p)?.early || 'even';
+        const rows = gankRatings({
+          me: facts(me),
+          lanes: LANES.map(([p, ps]) => ({ pos: p, allies: alliesOn(ps).map(facts).filter(Boolean), enemies: enemiesOn(ps).map(facts).filter(Boolean), early: earlyOf(p) })),
+        });
+        ganks = { state: 'ok', rows };
+      } catch (err) {
+        console.error('Gank-Bewertung:', err);
+      }
+    }
+  }
   const analysis = me && opp && pos
-    ? analyzeMatchup({ me, opp: opp.champ, pos, vs: D.vs(me.id, pos, opp.id, opp.pos), meTrait: trait(me.id), oppTrait: trait(opp.id), laneOverview, laneTips: Boolean(dMe && dOpp) })
+    ? analyzeMatchup({ me, opp: opp.champ, pos, vs: D.vs(me.id, pos, opp.id, opp.pos), meTrait: trait(me.id), oppTrait: trait(opp.id), laneOverview, laneTips: Boolean(dMe && dOpp), ganks: ganks?.state === 'ok' })
     : { state: me ? 'no-opponent' : 'none', me };
+  if (ganks) analysis.ganks = ganks;
   if (laneOn) {
     if (dMe === undefined || dOpp === undefined) analysis.lane = { state: 'loading' };
     else if (dMe && dOpp) {

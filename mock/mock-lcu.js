@@ -7,6 +7,8 @@ const http = require('http');
 
 const lenArg = process.argv.indexOf('--length');
 const SELECT_LEN = lenArg > 0 ? Number(process.argv[lenArg + 1]) : 60;
+const cellArg = process.argv.indexOf('--cell');
+const MY_CELL = cellArg > 0 ? Number(process.argv[cellArg + 1]) : 2; // eigene Position im Team (0 = Top … 4 = Support)
 
 const C = {
   Ahri: 103, Syndra: 134, Orianna: 61, Zed: 238, Yasuo: 157, Lux: 99, Garen: 86, Darius: 122,
@@ -311,7 +313,7 @@ function session(t) {
   const phaseEnd = s < 8 ? 8 : s < 44 ? 44 : 60;
   return {
     gameId: gameIdAt(),
-    localPlayerCellId: 2,
+    localPlayerCellId: MY_CELL,
     // Verbündete sichtbar (wie in Normals), Gegner anonym (wie in Ranked)
     myTeam: [0, 1, 2, 3, 4].map((cell) => ({
       cellId: cell, assignedPosition: POS[cell], championId: lockedBy(cell), championPickIntent: hover[cell],

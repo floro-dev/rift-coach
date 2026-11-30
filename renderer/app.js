@@ -819,6 +819,20 @@ function planBuildHtml(v) {
     </div>`;
 }
 
+// Jungle: Gank-Bewertung pro Lane (ganks.js) – Urteil, Icons der wichtigen Fähigkeiten, ein Satz mit dem Warum
+const GANK_LABEL = { good: 'worth it', okay: 'okay', skip: 'rather not', unknown: 'unknown' };
+function ganksHtml(g) {
+  if (!g) return '';
+  if (g.state === 'loading') return '<div class="block ganks"><h3>Ganks</h3><div class="skeleton"></div></div>';
+  if (g.state !== 'ok' || !g.rows?.length) return '';
+  const rows = g.rows.map((r) => {
+    for (const i of r.icons) if (i.icon && i.tip) addTip(i.icon, { kind: `Ability · ${i.key}`, name: i.name, ...i.tip });
+    return `<div class="gank-row ${r.verdict}"><span class="gank-pos">${esc(POS_SHORT[r.pos] || r.pos)}</span><span class="gank-v">${GANK_LABEL[r.verdict]}</span>
+      <span class="lane-ic">${r.icons.slice(0, 4).map((i) => `<img src="${esc(i.icon)}" alt="${esc(i.key)}">`).join('')}</span><span class="gank-t">${esc(r.text)}</span></div>`;
+  }).join('');
+  return `<div class="block ganks"><h3>Ganks</h3>${rows}</div>`;
+}
+
 // Lane-Tipps für genau dieses Matchup: wann traden, wann sicher spielen (lanetips.js). Reihenfolge nach früher Lage.
 function laneHtml(lane, opp) {
   if (!lane || !opp) return '';
@@ -842,9 +856,9 @@ function renderPlan(v) {
 
   if (a.state === 'none') return paint(el, `<div class="empty-state"><strong>No champion yet</strong>Hover or pick a champion to build your game plan.</div>`);
   const pb = planBuildHtml(v);
-  if (a.state === 'no-opponent') return paint(el, `${pb}<div class="empty-state"><strong>Lane opponent unknown</strong>The game plan for ${esc(a.me.name)} appears once your opponent in ${esc(v.positionName || 'your lane')} is known. You can also set it yourself: hover an enemy and click "vs me?".</div>${lanes}`);
-  if (a.state === 'loading') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}<div class="skeleton"></div><div class="skeleton"></div>${lanes}`);
-  if (a.state === 'no-data') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}<div class="empty-state"><strong>Not enough games</strong>${esc(a.me.name)} vs ${esc(a.opp.name)} was only played ${int(a.games)} times in ${esc(v.data.tier)} this patch. That is not enough for a reliable game plan.</div>${lanes}`);
+  if (a.state === 'no-opponent') return paint(el, `${pb}${ganksHtml(a.ganks)}<div class="empty-state"><strong>Lane opponent unknown</strong>The game plan for ${esc(a.me.name)} appears once your opponent in ${esc(v.positionName || 'your lane')} is known. You can also set it yourself: hover an enemy and click "vs me?".</div>${lanes}`);
+  if (a.state === 'loading') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}${ganksHtml(a.ganks)}<div class="skeleton"></div><div class="skeleton"></div>${lanes}`);
+  if (a.state === 'no-data') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}${ganksHtml(a.ganks)}<div class="empty-state"><strong>Not enough games</strong>${esc(a.me.name)} vs ${esc(a.opp.name)} was only played ${int(a.games)} times in ${esc(v.data.tier)} this patch. That is not enough for a reliable game plan.</div>${lanes}`);
 
   const o = a.overall;
   const objectives = [a.objectives.firstBlood, a.objectives.firstTower].filter(Boolean)
@@ -853,7 +867,7 @@ function renderPlan(v) {
 
   paint(el, `<div class="plan">
     ${pb}
-    ${laneHtml(a.lane, a.opp)}
+    ${laneHtml(a.lane, a.opp)}${ganksHtml(a.ganks)}
     <div class="vs-hero">
       <div class="side">${portrait(a.me, 72)}<span>${esc(a.me.name)}</span></div>
       <div class="vs-mid">

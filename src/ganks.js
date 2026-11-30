@@ -10,7 +10,14 @@ const LATE_CD = 12; // so lange Abklingzeit: Gank nach der Flucht ist ein echtes
 const cd1 = (a) => a.cd?.[1] || 0;
 const label = (a) => `${a.key} (${a.name})`;
 const icon = (a) => ({ key: a.key, icon: a.icon, name: a.name, tip: a.tip || null });
-const isEscape = (a) => ESCAPE.some((t) => a.tags.includes(t));
+// globale Teleports (Reichweite über 3000, z. B. Twisted Fate R) helfen nicht aus einem Gank
+// Sprünge nur auf einen Gegner (Darius R) sind keine Flucht – außer sie machen zusätzlich unverwundbar (Zed R)
+const isEscape = (a) => {
+  const tags = a.tags.filter((t) => ESCAPE.includes(t));
+  if (!tags.length) return false;
+  if (tags.every((t) => t === 'dash') && (a.tags.includes('targeted') || (a.range == null && a.key === 'R'))) return false;
+  return true;
+};
 const isFast = (a) => cd1(a) > 0 && cd1(a) <= FAST_CD;
 
 function rateLane({ pos, allies = [], enemies = [], early = 'even' }, me) {

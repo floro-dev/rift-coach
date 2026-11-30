@@ -453,6 +453,14 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
   assert.ok(flip.plan[0].tips[0].startsWith('Farm safely'));
   assert.equal(flip.plan[2].side, 'pos');
 
+  // Jungle mit Gank-Bewertung: die allgemeinen "Gank targets / Cover"-Sätze entfallen
+  const jgOverview = [{ pos: 'top', early: 'pos', ally: { name: 'Garen' } }, { pos: 'middle', early: 'neg', ally: { name: 'Ahri' } }];
+  const jgVs = vsData(54, 3000, T([40, 360, 500, 900, 700, 350, 150], [25, 220, 280, 470, 360, 180, 75]), [55, 60, 45, 44], [56, 72, 44, 33]);
+  const jgOld = analyzeMatchup({ me: viktor, opp: zedM, pos: 'jungle', laneOverview: jgOverview, vs: jgVs });
+  assert.ok(jgOld.plan[0].tips.some((t) => t.startsWith('Gank targets:')), 'ohne Bewertung wie bisher');
+  const jgNew = analyzeMatchup({ me: viktor, opp: zedM, pos: 'jungle', laneOverview: jgOverview, vs: jgVs, ganks: true });
+  assert.ok(!jgNew.plan[0].tips.some((t) => /^Gank targets:|^Cover:/.test(t)));
+
   // Mit matchup-genauen Lane-Tipps entfallen die allgemeinen Trade-Sätze im frühen Plan, der Rest bleibt
   const withLane = (vs) => analyzeMatchup({ me: viktor, opp: zedM, pos: 'middle', meTrait: tRanged, oppTrait: tAssassin, laneTips: true, vs });
   const e2 = withLane(vsData(54, 3000, T([40, 360, 500, 900, 700, 350, 150], [25, 220, 280, 470, 360, 180, 75]), [55, 60, 45, 44], [56, 72, 44, 33]));
@@ -1615,6 +1623,12 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.match(noCc.text, /no CC on your side/);
 
     assert.equal(rate({ pos: 'bottom', allies: [F('ahri')], enemies: [], early: 'even' }).verdict, 'unknown');
+    C.twistedfate = { id: 4, name: 'Twisted Fate', range: 525 };
+    const tf = rate({ pos: 'middle', allies: [], enemies: [F('twistedfate')], early: 'even' });
+    assert.match(tf.text, /Twisted Fate: no escape/, 'globaler Teleport (R) ist keine Flucht im Kampf');
+    const dar = rate({ pos: 'top', allies: [], enemies: [F('darius')], early: 'even' });
+    assert.match(dar.text, /Darius: no escape/, 'Sprung auf einen Gegner (Darius R) ist keine Flucht');
+    assert.match(rate({ pos: 'middle', allies: [], enemies: [F('zed')], early: 'even' }).text, /R \(Death Mark\)/, 'Zed R bleibt: unverwundbar');
     const bot = rate({ pos: 'bottom', allies: [], enemies: [F('syndra'), F('zed')], early: 'even' });
     assert.ok(bot.score <= -1, 'Fluchten beider Bot-Gegner zählen');
     for (const r of [top, mid, zed, noCc, bot]) assert.ok(!/undefined|NaN|null|\b0 s\b/.test(r.text), r.text);

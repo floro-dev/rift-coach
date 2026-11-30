@@ -136,7 +136,7 @@ function reasonsFor({ me, opp, meTrait, oppTrait, early, scaling, overall }) {
 // ---------- Spielplan ----------
 
 // laneTips: matchup-genaue Lane-Tipps sind da (lanetips.js) -> allgemeine Trade-Sätze entfallen
-function planFor({ pos, me, opp, phases, early, obj, laneOverview, laneTips = false }) {
+function planFor({ pos, me, opp, phases, early, obj, laneOverview, laneTips = false, ganks = false }) {
   const steps = [];
   const mid = phases.find((p) => p.key === 'mid');
   const late = phases.find((p) => p.key === 'late');
@@ -169,7 +169,7 @@ function planFor({ pos, me, opp, phases, early, obj, laneOverview, laneTips = fa
   else if (mid.side === 'pos') m.push('The matchup turns in your favor in the mid game: play for dragons and Herald once your first items are done.');
   else if (mid.side === 'neg') m.push(`${opp.name} is stronger in the mid game: stay with your team and only go to side lanes with vision.`);
   else m.push('Mid game open: play for objectives with your team instead of single kills.');
-  if (laneOverview?.length && isJungle) {
+  if (laneOverview?.length && isJungle && !ganks) { // mit Gank-Bewertung (ganks.js) stehen die Lanes dort
     const win = laneOverview.filter((l) => l.early === 'pos' && l.pos !== 'jungle').map((l) => l.ally.name);
     const lose = laneOverview.filter((l) => l.early === 'neg' && l.pos !== 'jungle').map((l) => l.ally.name);
     if (win.length) e.push(`Gank targets: ${win.join(', ')} wins early. A gank there quickly turns into a lead.`);
@@ -190,7 +190,7 @@ function planFor({ pos, me, opp, phases, early, obj, laneOverview, laneTips = fa
 
 // input: { me, opp, pos, vs, meTrait, oppTrait, laneOverview }
 //   vs: undefined = lädt · null = keine Daten · Daten von lolalytics (Matchup aus Sicht von "me")
-function analyzeMatchup({ me, opp, pos, vs, meTrait, oppTrait, laneOverview = null, laneTips = false }) {
+function analyzeMatchup({ me, opp, pos, vs, meTrait, oppTrait, laneOverview = null, laneTips = false, ganks = false }) {
   if (!me || !opp) return { state: 'none' };
   if (vs === undefined) return { state: 'loading', me, opp };
   const n = vs?.header?.n || 0;
@@ -214,7 +214,7 @@ function analyzeMatchup({ me, opp, pos, vs, meTrait, oppTrait, laneOverview = nu
   }
 
   const reasons = reasonsFor({ me, opp, meTrait, oppTrait, early, scaling, overall: overall.side });
-  const plan = planFor({ pos, me, opp, phases: stats.phases, early, obj, laneOverview, laneTips });
+  const plan = planFor({ pos, me, opp, phases: stats.phases, early, obj, laneOverview, laneTips, ganks });
   const lane = LANE_POS.has(pos);
 
   // Kurzfazit in einem Satz

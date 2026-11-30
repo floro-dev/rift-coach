@@ -30,6 +30,11 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   Fenster nach einer wichtigen Fähigkeit mit langer Abklingzeit, Abstand zum weitesten Kontrolleffekt oder Sprung (bis 1000),
   Fernkampf gegen Nahkampf (auto-attacken beim Last-Hit bzw. erst nach dem Kontrolleffekt reinlaufen), eigene Antwort auf
   den gegnerischen Sprung, Schild oder Heilung des Gegners, und ab Level 6 seine R. Nicht im Jungle.
+  Als Jungler stattdessen **Ganks**: pro Lane (Top, Mid, Bot) *worth it*, *okay*, *rather not* oder *unknown* mit Begründung
+  (`src/ganks.js`). Jede Flucht des Gegners zählt −1 (Abklingzeit bis 6 s: −2; Sprünge nur auf einen Gegner und globale
+  Teleports zählen nicht), jeder Kontrolleffekt deiner Laner +1 (höchstens 2), dein eigener +1, eine früh gewinnende Lane +1.
+  Haben alle Fluchten eine lange Abklingzeit (ab 12 s) oder sind nur die R, steht dabei, nach welcher Fähigkeit du ganken solltest.
+  Invade- und 1-gegen-1-Urteile gibt es bewusst nicht: Die Daten reichen dafür nicht für verlässliche Aussagen.
 - **Runen & Build:** für den Champion, den du gerade ausgewählt hast, aus drei Quellen:
   - **Statistik** – gewählter Rang: meistgespielte Runen und die mit der höchsten Winrate, dazu Start-Items,
     Kern-Build und Optionen für Item 4–6 mit Winrate und Spielzahl.

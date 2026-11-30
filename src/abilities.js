@@ -27,6 +27,7 @@ const TAGS = {
   block: /\bblocks\b/i,
 };
 const DAMAGE = /\bdamag(e|es|ed|ing)\b/i;
+const TARGETED = /\b(leaps?|dash(es)?|blinks?|lunges?|jumps?)\s+(to|at|onto)\s+(an?|the|target(ed)?)\s+enem/i;
 const POKE_RANGE = 800;
 
 // Korrekturen, wo die Beschreibung täuscht: { 'Champion:Taste': { add: [...], remove: [...] } }
@@ -54,6 +55,8 @@ function classify(text) {
   const tags = Object.entries(TAGS).filter(([, re]) => re.test(t)).map(([k]) => k);
   const cc = CC.find(([, re]) => re.test(t))?.[0] || null;
   if (cc) tags.push('cc');
+  // Sprung nur auf einen Gegner ("leaps to an enemy champion"): Angriff, keine Flucht
+  if (tags.includes('dash') && TARGETED.test(t)) tags.push('targeted');
   return { tags, cc };
 }
 

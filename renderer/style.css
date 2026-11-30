@@ -1228,6 +1228,15 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
 .lane-line + .lane-line { border-top: 1px solid var(--line); }
 .lane-ic { display: inline-flex; gap: 3px; flex: none; min-width: 24px; }
 .lane-ic img { width: 24px; height: 24px; border-radius: 6px; }
+/* Jungle: Gank-Bewertung pro Lane */
+.ganks { margin-top: 14px; }
+.gank-row { display: grid; grid-template-columns: 30px 78px auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 7px 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.gank-row + .gank-row { border-top: 1px solid var(--line); }
+.gank-pos { font-size: 11.5px; font-weight: 700; color: var(--faint); padding-top: 3px; }
+.gank-v { justify-self: start; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.05); color: var(--muted); white-space: nowrap; }
+.gank-row.good .gank-v { background: var(--pos-soft); color: var(--pos); }
+.gank-row.skip .gank-v { background: var(--neg-soft); color: var(--neg); }
+.gank-row.unknown .gank-t { color: var(--faint); }
 .pb-grid { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
 .pb-col { display: flex; flex-direction: column; gap: 6px; }
 .pb-col .lbl { font-size: 11px; color: var(--faint); }
