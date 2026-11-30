@@ -1485,6 +1485,49 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.ok(malph.bonusHp >= 800);
   }
 
+  // ================= Lane-Tipps: Fähigkeiten =================
+  {
+    const { abilityFacts, classify, parseCd } = require('../src/abilities');
+    const lane = (n) => require(`./fixtures/lane/${n}.json`);
+    const champ = (id, name, range) => ({ id, name, range });
+    const facts = (n, c) => abilityFacts(lane(n), c);
+    const ab = (f, key) => f.abilities.find((x) => x.key === key);
+
+    assert.deepEqual(parseCd('26/23.5/21/18.5/16'), [0, 26, 23.5, 21, 18.5, 16]);
+    assert.deepEqual(parseCd('0'), []);
+    assert.deepEqual(parseCd(null), []);
+    assert.deepEqual(classify('Darius sweeps up his enemies and pulls them to him.').cc, 'pull');
+
+    const darius = facts('darius', champ(122, 'Darius', 175));
+    assert.equal(darius.champ.ranged, false);
+    assert.equal(ab(darius, 'E').cc, 'pull');
+    assert.ok(ab(darius, 'E').tags.includes('cc'));
+    assert.equal(ab(darius, 'E').range, 535);
+    assert.equal(ab(darius, 'E').cd[1], 26);
+    assert.ok(ab(darius, 'R').tags.includes('dash'), 'Darius R: leaps');
+    assert.equal(ab(darius, 'Q').range, null, 'Reichweite 1 = keine');
+
+    const ahri = facts('ahri', champ(103, 'Ahri', 550));
+    assert.equal(ahri.champ.ranged, true);
+    assert.equal(ab(ahri, 'E').cc, 'charm');
+    assert.ok(ab(ahri, 'R').tags.includes('dash'));
+    assert.ok(ab(ahri, 'Q').tags.includes('poke'), 'Q 970 Reichweite mit Schaden');
+    assert.ok(ab(ahri, 'E').icon.endsWith('.png'));
+
+    const zed = facts('zed', champ(238, 'Zed', 125));
+    assert.ok(ab(zed, 'W').tags.includes('dash'), 'Zed W: Schatten-Tausch');
+    assert.ok(ab(zed, 'R').tags.includes('untargetable'));
+    assert.ok(facts('yasuo', champ(157, 'Yasuo', 175)).abilities.find((x) => x.key === 'W').tags.includes('block'));
+    assert.ok(ab(facts('vladimir', champ(8, 'Vladimir', 450)), 'W').tags.includes('untargetable'));
+    assert.ok(ab(facts('vladimir', champ(8, 'Vladimir', 450)), 'Q').tags.includes('heal'));
+    assert.ok(ab(facts('kayle', champ(10, 'Kayle', 175)), 'R').tags.includes('untargetable'));
+    const sion = facts('sion', champ(14, 'Sion', 175));
+    assert.equal(ab(sion, 'Q').range, null, 'Platzhalter-Reichweite 10000');
+    assert.ok(ab(sion, 'W').tags.includes('shield'));
+    assert.equal(ab(facts('twistedfate', champ(4, 'Twisted Fate', 525)), 'E').cd.length, 0, 'keine Abklingzeit');
+    assert.ok(!ab(facts('olaf', champ(2, 'Olaf', 125)), 'E').tags.includes('cc'), 'Olaf E: kein Kontrolleffekt');
+  }
+
   // ================= Hover-Texte aus Riots HTML =================
   {
     const { richText, itemTip } = require('../src/static-data');
