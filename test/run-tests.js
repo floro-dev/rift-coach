@@ -1584,6 +1584,42 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     }
   }
 
+  // ================= Jungle: Gank-Bewertung pro Lane =================
+  {
+    const { abilityFacts } = require('../src/abilities');
+    const { gankRatings } = require('../src/ganks');
+    const C = {
+      ekko: { id: 245, name: 'Ekko', range: 125 }, yasuo: { id: 157, name: 'Yasuo', range: 175 }, darius: { id: 122, name: 'Darius', range: 175 },
+      syndra: { id: 134, name: 'Syndra', range: 550 }, ahri: { id: 103, name: 'Ahri', range: 550 }, zed: { id: 238, name: 'Zed', range: 125 },
+      olaf: { id: 2, name: 'Olaf', range: 125 },
+    };
+    const F = (n) => abilityFacts(require(`./fixtures/lane/${n}.json`), C[n]);
+    const rate = (lane, me = 'ekko') => gankRatings({ me: F(me), lanes: [lane] })[0];
+
+    const top = rate({ pos: 'top', allies: [F('darius')], enemies: [F('yasuo')], early: 'even' });
+    assert.equal(top.verdict, 'skip', 'Yasuo E fast ohne Abklingzeit');
+    assert.match(top.text, /Sweeping Blade/);
+    assert.equal(top.score, -2);
+
+    const mid = rate({ pos: 'middle', allies: [F('ahri')], enemies: [F('syndra')], early: 'even' });
+    assert.equal(mid.verdict, 'good');
+    assert.match(mid.text, /no escape/);
+    assert.match(mid.text, /Charm/, 'Vorbereitung durch Ahris E');
+
+    const zed = rate({ pos: 'middle', allies: [F('ahri')], enemies: [F('zed')], early: 'even' });
+    assert.match(zed.text, /Gank after Zed uses W \(Living Shadow\)[^.]*20 s at rank 1/);
+
+    const early = rate({ pos: 'middle', allies: [F('ahri')], enemies: [F('zed')], early: 'pos' });
+    assert.equal(early.score, zed.score + 1, 'früher Lane-Vorteil +1');
+    const noCc = rate({ pos: 'top', allies: [], enemies: [F('syndra')], early: 'even' }, 'olaf');
+    assert.match(noCc.text, /no CC on your side/);
+
+    assert.equal(rate({ pos: 'bottom', allies: [F('ahri')], enemies: [], early: 'even' }).verdict, 'unknown');
+    const bot = rate({ pos: 'bottom', allies: [], enemies: [F('syndra'), F('zed')], early: 'even' });
+    assert.ok(bot.score <= -1, 'Fluchten beider Bot-Gegner zählen');
+    for (const r of [top, mid, zed, noCc, bot]) assert.ok(!/undefined|NaN|null|\b0 s\b/.test(r.text), r.text);
+  }
+
   // ================= Hover-Texte aus Riots HTML =================
   {
     const { richText, itemTip } = require('../src/static-data');
