@@ -819,6 +819,20 @@ function planBuildHtml(v) {
     </div>`;
 }
 
+// Lane-Tipps für genau dieses Matchup: wann traden, wann sicher spielen (lanetips.js). Reihenfolge nach früher Lage.
+function laneHtml(lane, opp) {
+  if (!lane || !opp) return '';
+  const head = `<h3>Your lane vs ${esc(opp.name)}</h3>`;
+  if (lane.state === 'loading') return `<div class="block lane-tips">${head}<div class="skeleton"></div></div>`;
+  if (lane.state !== 'ok' || (!lane.trade.length && !lane.safe.length)) return '';
+  const title = { trade: 'Trade when …', safe: 'Play safe when …' };
+  const col = (k) => (lane[k].length ? `<div class="lane-col ${k}"><div class="lane-h">${title[k]}</div>${lane[k].map((l) => {
+    for (const i of l.icons) if (i.icon && i.tip) addTip(i.icon, { kind: `Ability · ${i.key}`, name: i.name, ...i.tip });
+    return `<div class="lane-line"><span class="lane-ic">${l.icons.map((i) => `<img src="${esc(i.icon)}" alt="${esc(i.key)}">`).join('')}</span><span>${esc(l.text)}</span></div>`;
+  }).join('')}</div>` : '');
+  return `<div class="block lane-tips">${head}<div class="lane-cols">${lane.order.map(col).join('')}</div></div>`;
+}
+
 function renderPlan(v) {
   const el = $('plan');
   const plan = v.plan || { analysis: { state: 'none' }, laneOverview: [] };
@@ -829,8 +843,8 @@ function renderPlan(v) {
   if (a.state === 'none') return paint(el, `<div class="empty-state"><strong>No champion yet</strong>Hover or pick a champion to build your game plan.</div>`);
   const pb = planBuildHtml(v);
   if (a.state === 'no-opponent') return paint(el, `${pb}<div class="empty-state"><strong>Lane opponent unknown</strong>The game plan for ${esc(a.me.name)} appears once your opponent in ${esc(v.positionName || 'your lane')} is known. You can also set it yourself: hover an enemy and click "vs me?".</div>${lanes}`);
-  if (a.state === 'loading') return paint(el, `${pb}<div class="skeleton"></div><div class="skeleton"></div>${lanes}`);
-  if (a.state === 'no-data') return paint(el, `${pb}<div class="empty-state"><strong>Not enough games</strong>${esc(a.me.name)} vs ${esc(a.opp.name)} was only played ${int(a.games)} times in ${esc(v.data.tier)} this patch. That is not enough for a reliable game plan.</div>${lanes}`);
+  if (a.state === 'loading') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}<div class="skeleton"></div><div class="skeleton"></div>${lanes}`);
+  if (a.state === 'no-data') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}<div class="empty-state"><strong>Not enough games</strong>${esc(a.me.name)} vs ${esc(a.opp.name)} was only played ${int(a.games)} times in ${esc(v.data.tier)} this patch. That is not enough for a reliable game plan.</div>${lanes}`);
 
   const o = a.overall;
   const objectives = [a.objectives.firstBlood, a.objectives.firstTower].filter(Boolean)
@@ -839,6 +853,7 @@ function renderPlan(v) {
 
   paint(el, `<div class="plan">
     ${pb}
+    ${laneHtml(a.lane, a.opp)}
     <div class="vs-hero">
       <div class="side">${portrait(a.me, 72)}<span>${esc(a.me.name)}</span></div>
       <div class="vs-mid">

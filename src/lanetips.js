@@ -18,7 +18,7 @@ const label = (a) => `${a.key} (${a.name})`;
 // "E (Apprehend, pull)", aber "E (Charm)" statt "E (Charm, charm)"
 const labelKind = (a) => (kind(a) && kind(a) !== a.name.toLowerCase() ? `${a.key} (${a.name}, ${kind(a)})` : label(a));
 const MAX_REACH = 1000; // weiter ist meist eine Zone oder ein Wurf, keine Engage-Reichweite
-const icon = (a) => ({ key: a.key, icon: a.icon, name: a.name });
+const icon = (a) => ({ key: a.key, icon: a.icon, name: a.name, tip: a.tip || null }); // tip: offizielles Hover-Fenster
 const has = (a, tags) => tags.some((t) => a.tags.includes(t));
 
 // me, opp: Ergebnis von abilityFacts; early: 'pos' | 'neg' | 'even' (aus der Statistik); pos: Lane

@@ -24,6 +24,12 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   deshalb Früh, Mitte und Spät? Dazu jede Lane mit "früh stark / früh schwach", für Jungler mit Gank-Zielen.
   Oben die Zeile **Your build** (Runen, Zauber, Start, Core, Skills) mit dem Umschalter **Meta | Deeper**:
   Deeper ersetzt Core durch eine Zeile pro Build-Schritt, gerechnet gegen die echten Gegner (siehe Deeper Item Thinking).
+  Darunter **Your lane vs …** mit zwei Spalten, **Trade when …** und **Play safe when …** (höchstens je 3 Zeilen; wer
+  früh verliert, sieht „Play safe“ zuerst). Die Sätze kommen aus den Fähigkeiten beider Champions (Data Dragon:
+  Abklingzeit auf Rang 1, Reichweite, Art aus der offiziellen Beschreibung; `src/abilities.js`, `src/lanetips.js`):
+  Fenster nach einer wichtigen Fähigkeit mit langer Abklingzeit, Abstand zum weitesten Kontrolleffekt oder Sprung (bis 1000),
+  Fernkampf gegen Nahkampf (auto-attacken beim Last-Hit bzw. erst nach dem Kontrolleffekt reinlaufen), eigene Antwort auf
+  den gegnerischen Sprung, Schild oder Heilung des Gegners, und ab Level 6 seine R. Nicht im Jungle.
 - **Runen & Build:** für den Champion, den du gerade ausgewählt hast, aus drei Quellen:
   - **Statistik** – gewählter Rang: meistgespielte Runen und die mit der höchsten Winrate, dazu Start-Items,
     Kern-Build und Optionen für Item 4–6 mit Winrate und Spielzahl.

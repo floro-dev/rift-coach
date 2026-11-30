@@ -1219,6 +1219,15 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
 .pb-dtext b { color: var(--text); font-weight: 650; margin-right: 4px; }
 .pb-dtext b.muted { color: var(--muted); }
 .pb-dwarn { color: var(--warn); font-size: 11px; white-space: nowrap; }
+/* Lane-Tipps im Spielplan: zwei Spalten, jede Zeile mit dem Icon der Fähigkeit */
+.lane-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 22px; }
+.lane-h { margin-bottom: 6px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.02em; }
+.lane-col.trade .lane-h { color: var(--pos); }
+.lane-col.safe .lane-h { color: var(--warn); }
+.lane-line { display: flex; align-items: flex-start; gap: 9px; padding: 5px 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.lane-line + .lane-line { border-top: 1px solid var(--line); }
+.lane-ic { display: inline-flex; gap: 3px; flex: none; min-width: 24px; }
+.lane-ic img { width: 24px; height: 24px; border-radius: 6px; }
 .pb-grid { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
 .pb-col { display: flex; flex-direction: column; gap: 6px; }
 .pb-col .lbl { font-size: 11px; color: var(--faint); }

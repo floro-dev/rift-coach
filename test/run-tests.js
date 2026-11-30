@@ -453,6 +453,15 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
   assert.ok(flip.plan[0].tips[0].startsWith('Farm safely'));
   assert.equal(flip.plan[2].side, 'pos');
 
+  // Mit matchup-genauen Lane-Tipps entfallen die allgemeinen Trade-Sätze im frühen Plan, der Rest bleibt
+  const withLane = (vs) => analyzeMatchup({ me: viktor, opp: zedM, pos: 'middle', meTrait: tRanged, oppTrait: tAssassin, laneTips: true, vs });
+  const e2 = withLane(vsData(54, 3000, T([40, 360, 500, 900, 700, 350, 150], [25, 220, 280, 470, 360, 180, 75]), [55, 60, 45, 44], [56, 72, 44, 33]));
+  assert.ok(!e2.plan[0].tips.some((t) => t.includes('Play aggressively early: trade when')));
+  assert.ok(e2.plan[0].tips.some((t) => t.startsWith('Push the wave')), 'Push-Satz bleibt');
+  const f2 = withLane(vsData(51, 3000, T([40, 360, 500, 900, 700, 350, 150], [12, 140, 250, 470, 400, 210, 90]), [46, 55, 54, 47], [44, 70, 56, 33]));
+  assert.ok(!f2.plan[0].tips.some((t) => t.includes('Avoid long trades against')));
+  assert.ok(f2.plan[0].tips.some((t) => t.startsWith('Farm safely')), 'Farm-Satz bleibt');
+
   // Fall 3: zu wenige Spiele -> keine Aussage
   assert.equal(analyzeMatchup({ me: viktor, opp: zedM, pos: 'middle', vs: vsData(60, 80, T([5], [3]), null, null) }).state, 'no-data');
   assert.equal(analyzeMatchup({ me: viktor, opp: zedM, pos: 'middle', vs: undefined }).state, 'loading');

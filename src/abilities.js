@@ -65,7 +65,7 @@ function abilityFacts(detail, champ) {
     if (range != null && range >= POKE_RANGE && DAMAGE.test(s.desc || '')) tags.push('poke');
     const o = OVERRIDES[`${champ.name}:${s.key}`];
     const final = [...new Set([...tags, ...(o?.add || [])])].filter((x) => !(o?.remove || []).includes(x));
-    return { key: s.key, name: s.name, icon: s.icon, cd: parseCd(s.tip?.cd), range, tags: final, cc: final.includes('cc') ? cc : null };
+    return { key: s.key, name: s.name, icon: s.icon, tip: s.tip || null, cd: parseCd(s.tip?.cd), range, tags: final, cc: final.includes('cc') ? cc : null };
   });
   return { champ: { id: champ.id, name: champ.name, range: champ.range ?? null, ranged: (champ.range ?? 0) > MELEE_MAX }, abilities };
 }

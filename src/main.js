@@ -16,6 +16,8 @@ const { CoachService, coachView } = require('./coach');
 const { TheoryService } = require('./theorycraft/service');
 const { deepView, deepMatch, matchNeeded, slotsFrom, normalizeSelection, neededItems, supported: deepSupported } = require('./theorycraft/deep');
 const { parseRunes } = require('./theorycraft/runes');
+const { abilityFacts } = require('./abilities');
+const { laneTips } = require('./lanetips');
 const { RecapService, recapView } = require('./recap');
 const { LolPros, serverOf } = require('./lolpros');
 const { OpGG, allTimePeak, regionFromTag, REGION_LIST } = require('./opgg');
@@ -283,9 +285,24 @@ function gamePlanFor(result, D) {
     laneOverview.push({ pos: a.pos, posName: POS_NAME[a.pos], ally: a.champ, enemy: e.champ, isMe: a.isMe, loading: vs === undefined, wr: s?.wr ?? null, n: s?.n ?? 0, early: s?.early ?? null, overall: s?.overall ?? null, phases: s?.phases ?? null });
   }
 
+  // Lane-Tipps aus den Fähigkeiten beider Champions (nicht im Jungle: dort gibt es keine Lane-Phase)
+  const laneOn = Boolean(me && opp && pos && pos !== 'jungle');
+  const dMe = laneOn ? championDetail(cacheDir, state.static.version, me, scheduleRerender) : null;
+  const dOpp = laneOn ? championDetail(cacheDir, state.static.version, opp.champ, scheduleRerender) : null;
   const analysis = me && opp && pos
-    ? analyzeMatchup({ me, opp: opp.champ, pos, vs: D.vs(me.id, pos, opp.id, opp.pos), meTrait: trait(me.id), oppTrait: trait(opp.id), laneOverview })
+    ? analyzeMatchup({ me, opp: opp.champ, pos, vs: D.vs(me.id, pos, opp.id, opp.pos), meTrait: trait(me.id), oppTrait: trait(opp.id), laneOverview, laneTips: Boolean(dMe && dOpp) })
     : { state: me ? 'no-opponent' : 'none', me };
+  if (laneOn) {
+    if (dMe === undefined || dOpp === undefined) analysis.lane = { state: 'loading' };
+    else if (dMe && dOpp) {
+      try {
+        const t = laneTips({ me: abilityFacts(dMe, me), opp: abilityFacts(dOpp, opp.champ), early: analysis.early || 'even', pos });
+        analysis.lane = { state: 'ok', ...t };
+      } catch (err) {
+        console.error('Lane-Tipps:', err);
+      }
+    }
+  }
   return { analysis, laneOverview };
 }
 
