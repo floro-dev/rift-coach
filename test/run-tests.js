@@ -1512,6 +1512,7 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.equal(ab(ahri, 'E').cc, 'charm');
     assert.ok(ab(ahri, 'R').tags.includes('dash'));
     assert.ok(ab(ahri, 'Q').tags.includes('poke'), 'Q 970 Reichweite mit Schaden');
+    assert.equal(ab(ahri, 'Q').cc, null, '"pulls back her orb" ist kein Pull');
     assert.ok(ab(ahri, 'E').icon.endsWith('.png'));
 
     const zed = facts('zed', champ(238, 'Zed', 125));
@@ -1526,6 +1527,52 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.ok(ab(sion, 'W').tags.includes('shield'));
     assert.equal(ab(facts('twistedfate', champ(4, 'Twisted Fate', 525)), 'E').cd.length, 0, 'keine Abklingzeit');
     assert.ok(!ab(facts('olaf', champ(2, 'Olaf', 125)), 'E').tags.includes('cc'), 'Olaf E: kein Kontrolleffekt');
+  }
+
+  // ================= Lane-Tipps: Regeln =================
+  {
+    const { abilityFacts } = require('../src/abilities');
+    const { laneTips } = require('../src/lanetips');
+    const C = {
+      ahri: { id: 103, name: 'Ahri', range: 550 }, darius: { id: 122, name: 'Darius', range: 175 }, syndra: { id: 134, name: 'Syndra', range: 550 },
+      orianna: { id: 61, name: 'Orianna', range: 525 }, vladimir: { id: 8, name: 'Vladimir', range: 450 }, zed: { id: 238, name: 'Zed', range: 125 },
+      yasuo: { id: 157, name: 'Yasuo', range: 175 }, twistedfate: { id: 4, name: 'Twisted Fate', range: 525 }, olaf: { id: 2, name: 'Olaf', range: 125 },
+    };
+    const F = (n) => abilityFacts(require(`./fixtures/lane/${n}.json`), C[n]);
+    const tips = (me, opp, early = 'even') => laneTips({ me: F(me), opp: F(opp), early, pos: 'middle' });
+    const texts = (t) => [...t.trade, ...t.safe].map((l) => l.text);
+
+    const ad = tips('ahri', 'darius', 'neg');
+    const tradeA = ad.trade.map((l) => l.text);
+    const safeA = ad.safe.map((l) => l.text);
+    assert.ok(tradeA.some((t) => t.includes('Darius') && t.includes('E') && t.includes('26 s')), 'Fenster nach Darius E');
+    assert.ok(tradeA.some((t) => t.includes('550') && t.includes('175')), 'Fernkampf: auto-attacken beim Last-Hit');
+    assert.ok(safeA.some((t) => t.includes('535')), 'Abstand zum Pull');
+    assert.ok(safeA.some((t) => /\bR\b/.test(t) && t.includes('level 6')), 'ab Level 6 R respektieren');
+    assert.ok(texts(ad).some((t) => t.includes('Hold') && t.includes('Charm')), 'Charm für den Sprung aufheben');
+    assert.deepEqual(ad.order, ['safe', 'trade'], 'früh im Nachteil: sicher spielen zuerst');
+    assert.deepEqual(tips('ahri', 'darius', 'pos').order, ['trade', 'safe']);
+    assert.ok([...ad.trade, ...ad.safe].every((l) => (/^Auto-attack/.test(l.text) ? true : l.icons.length && l.icons.every((i) => i.icon && i.key))), 'jede Zeile mit Fähigkeit hat ihr Icon');
+
+    const da = tips('darius', 'ahri');
+    assert.ok(da.trade.some((l) => l.text.includes('Charm')), 'Nahkampf: erst nach dem Charm reinlaufen');
+    assert.ok(!texts(da).some((t) => t.includes('550 vs 175')));
+
+    assert.ok(!texts(tips('syndra', 'orianna')).some((t) => /last hit/i.test(t)), 'beide Fernkampf: keine Last-Hit-Regel');
+    assert.ok(texts(tips('ahri', 'vladimir')).some((t) => t.includes('Vladimir') && /Transfusion|Sanguine Pool/.test(t)), 'Heilung/Pool von Vladimir');
+
+    // dieselbe Fähigkeit nicht in zwei Trade-Zeilen; keine Abstands-Regel über Engage-Reichweite (Ekko W 1600 = Zone)
+    const sv = tips('syndra', 'vladimir').trade.flatMap((l) => l.icons.map((i) => i.key));
+    assert.equal(new Set(sv).size, sv.length, 'Vladimir W nur einmal');
+    C.ekko = { id: 245, name: 'Ekko', range: 125 };
+    assert.ok(!texts(tips('orianna', 'ekko')).some((t) => t.includes('1600')));
+    assert.ok(!texts(tips('darius', 'ahri')).some((t) => /Charm, charm/.test(t)), 'Art nicht doppelt nennen');
+
+    for (const [me, opp] of [['ahri', 'darius'], ['darius', 'ahri'], ['syndra', 'orianna'], ['zed', 'yasuo'], ['twistedfate', 'olaf'], ['olaf', 'twistedfate'], ['vladimir', 'zed']]) {
+      const t = tips(me, opp);
+      assert.ok(t.trade.length <= 3 && t.safe.length <= 3, `${me} vs ${opp}: höchstens 3 Zeilen`);
+      for (const s of texts(t)) assert.ok(!/\b0 s\b|range 1\b|undefined|NaN|null/.test(s), `${me} vs ${opp}: ${s}`);
+    }
   }
 
   // ================= Hover-Texte aus Riots HTML =================

@@ -7,7 +7,7 @@ const MELEE_MAX = 350; // Angriffsreichweite bis hier = Nahkämpfer
 // Kontrolleffekte, spezifische zuerst (der erste Treffer bestimmt die Art)
 const CC = [
   ['charm', /\bcharm(s|ed|ing)?\b/i],
-  ['pull', /\bpull(s|ed|ing)?\b/i],
+  ['pull', /\bpull(s|ed|ing)?\b(?! back)/i], // "pulls back her orb" ist kein Pull
   ['suppress', /\bsuppress(es|ed|ing)?\b/i],
   ['stun', /\bstun(s|ned|ning)?\b/i],
   ['root', /\broot(s|ed|ing)?\b/i],
