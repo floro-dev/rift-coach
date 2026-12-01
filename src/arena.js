@@ -24,7 +24,7 @@ function fillDesc(text, values = {}) {
     if (typeof v !== 'number') return '?';
     return String(round1(v * (mult ? Number(mult) : 1)));
   });
-  return plain(filled);
+  return plain(filled.replace(/%i:[A-Za-z0-9_]+%/g, '')); // Icon-Platzhalter wie %i:scaleAP%
 }
 
 // CommunityDragon-Dateien -> { augments: {id: …}, items: {id: …} }

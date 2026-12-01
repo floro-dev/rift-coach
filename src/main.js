@@ -19,6 +19,7 @@ const { parseRunes } = require('./theorycraft/runes');
 const { abilityFacts } = require('./abilities');
 const { laneTips } = require('./lanetips');
 const { gankRatings } = require('./ganks');
+const { arenaView, ArenaService } = require('./arena');
 const { RecapService, recapView } = require('./recap');
 const { LolPros, serverOf } = require('./lolpros');
 const { OpGG, allTimePeak, regionFromTag, REGION_LIST } = require('./opgg');
@@ -52,6 +53,7 @@ const recaps = new RecapService({ lcu });
 let lpTrack = new LpTracker(); // Datei folgt in initData (Datenordner)
 let coach = new CoachService({ lcu }); // ebenso
 let theory = null; // Deeper Item Thinking: Spieldaten aus CommunityDragon, wird in initData angelegt
+let arena = null; // Arena: Builds von op.gg, Namen von CommunityDragon (arena.js)
 recaps.onUpdate = () => sendRecap();
 const GRADES = ['', 'S+', 'S', 'S-', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-'];
 const END_PHASES = new Set(['PreEndOfGame', 'EndOfGame', 'WaitingForStats']);
@@ -113,6 +115,7 @@ async function initData() {
   state.static = await loadStatic(cacheDir);
   if (!lpTrack.file) lpTrack = new LpTracker({ file: path.join(cacheDir, 'lp-history.json') });
   // neue Spieldaten: Champion-Seite und Champ Select (Deeper-Zeilen) neu zeichnen
+  if (!arena) arena = new ArenaService({ cacheDir, onUpdate: () => { delete state.lastSent.champ; scheduleRerender(); } });
   if (!theory) theory = new TheoryService({ cacheDir, onUpdate: () => { delete state.lastSent.champ; scheduleRerender(); } });
   state.theoryRunes = null;
   if (!coach.file) {
@@ -431,12 +434,13 @@ function selectView(session, { inGame = false } = {}) {
   attachPickTiming(result, D);
   const plan = gamePlanFor(result, D);
   const warnings = [];
-  if (state.mapId && state.mapId !== 11) warnings.push('This mode is not played on Summoner\'s Rift. The statistics come from Ranked Solo/Duo.');
+  if (state.mapId && state.mapId !== 11 && !state.arena) warnings.push('This mode is not played on Summoner\'s Rift. The statistics come from Ranked Solo/Duo.');
   if (config.get().runeSource === 'pro' && pros.lastError) warnings.push(`Pro builds unavailable. (${pros.lastError.message})`);
   let playerInfo = null;
   try { playerInfo = playersFor(session, inGame); } catch (err) { console.error('Spieler-Analyse:', err); }
   const skills = skillsFor(result, D);
-  const view = { ...result, runes, plan, skills, deepMatch: deepMatchFor(result, D, runes, skills), players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
+  const arenaCard = state.arena ? arenaFor(result.myChampion, (result.allies || []).filter((a) => a.champ && !a.isMe).map((a) => a.champ.id)) : null;
+  const view = { ...result, mode: state.arena ? 'arena' : 'rift', arena: arenaCard, runes, plan, skills, deepMatch: deepMatchFor(result, D, runes, skills), players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
   if (inGame) {
     // Im Spiel: der Plan aus der Champ Select. Aus dem Spiel selbst wird nur gelesen, ob der Ladebildschirm vorbei ist.
     view.phase = 'IN_GAME';
@@ -509,10 +513,23 @@ async function loadMastery() {
 }
 
 // Champion-Seite: frei wählbarer Champion, unabhängig von der Champ Select.
+// Arena-Karte für einen Champion; teammates: IDs der eigenen Mitspieler
+function arenaFor(champ, teammates = []) {
+  if (!champ) return null;
+  if (!arena) return { state: 'error', champ };
+  const st = arena.statics(state.static.version);
+  const raw = arena.champion(champ.id);
+  if (st === undefined || raw === undefined) return { state: 'loading', champ };
+  if (!st || !raw) return { state: 'error', champ };
+  const v = arenaView(raw, { ...st, champs: state.static.champs, teammates });
+  return v ? { state: 'ok', champ: { id: champ.id, name: champ.name, icon: champ.icon }, ...v } : { state: 'no-data', champ };
+}
+
 function champPageView() {
   const cv = state.champView;
   const champ = cv && state.static.champs[cv.id];
   if (!champ) return null;
+  if (cv.mode === 'arena') return { mode: 'arena', champ, lanes: [], arena: arenaFor(champ), data: dataStatus(resolvePatch()) };
   lola.resetTracker();
   const dp = resolvePatch();
   const D = accessor(dp.patch);
@@ -974,6 +991,8 @@ async function tick() {
         ]);
         state.pickable = Array.isArray(ids) && ids.length ? new Set(ids) : null;
         state.mapId = flow?.map?.id ?? flow?.gameData?.queue?.mapId ?? null;
+        const q = flow?.gameData?.queue;
+        state.arena = [1700, 1710].includes(q?.id) || state.mapId === 30 || q?.gameMode === 'CHERRY'; // Arena: eigene Builds statt Summoner's Rift
       }
       const session = await lcu.get('/lol-champ-select/v1/session');
       if (session) {
@@ -1076,8 +1095,8 @@ ipcMain.handle('set-tier', (_e, tier) => {
 ipcMain.handle('get-champions', () => (state.static
   ? Object.values(state.static.champs).map((c) => ({ id: c.id, name: c.name, icon: c.icon })).sort((a, b) => a.name.localeCompare(b.name, 'en'))
   : []));
-ipcMain.handle('open-champion', (_e, id, pos) => {
-  state.champView = { id: Number(id), pos: POSITIONS.includes(pos) ? pos : null };
+ipcMain.handle('open-champion', (_e, id, pos, mode) => {
+  state.champView = { id: Number(id), pos: POSITIONS.includes(pos) ? pos : null, mode: mode === 'arena' ? 'arena' : 'rift' };
   delete state.lastSent.champ;
   sendChamp();
 });

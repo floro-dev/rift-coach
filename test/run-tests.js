@@ -1670,6 +1670,7 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     const kit = [...v.augments.silver, ...v.augments.gold, ...v.augments.prismatic].find((a) => a.name === 'First-Aid Kit');
     if (kit) assert.equal(kit.desc, 'Gain 20% Heal and Shield Power.');
     assert.equal(fillDesc('Deal @Dmg*100@% more, @Missing@ ok', { Dmg: [0.15] }), 'Deal 15% more, ? ok');
+    assert.equal(fillDesc('Gain %i:scaleAP% 60 Ability Power.'), 'Gain 60 Ability Power.', 'Icon-Platzhalter entfernt');
 
     // Items
     assert.ok(v.prismatic.length > 0 && v.prismatic.length <= 3);

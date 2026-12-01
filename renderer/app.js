@@ -819,6 +819,42 @@ function planBuildHtml(v) {
     </div>`;
 }
 
+// ---------- Arena: kompakte Build-Karte (Augments, Prismatic-Items, Kern-Build, Skills, Partner) ----------
+const ARENA_TIERS = [['silver', 'Silver'], ['gold', 'Gold'], ['prismatic', 'Prismatic']];
+function arenaHtml(a) {
+  if (!a) return '<div class="empty-state"><strong>No champion yet</strong>Hover or pick a champion to see its Arena build.</div>';
+  const head = `<div class="panel-head"><h2>Arena build</h2><span class="dt-badge">op.gg · all regions</span></div>`;
+  if (a.state === 'loading') return `${head}<div class="skeleton"></div><div class="skeleton"></div>`;
+  if (a.state !== 'ok') return `${head}<p class="muted small">No Arena data for ${esc(a.champ?.name || 'this champion')} right now.</p>`;
+  const s = a.summary;
+  const pct = (x) => `${num(x)}%`;
+  const row = (x, kind) => {
+    if (x.icon) addTip(x.icon, kind === 'aug' ? { kind: `Augment · ${x.rarity}`, name: x.name, text: esc(x.desc || '') } : { kind: 'Item', name: x.name, ...(x.tip || {}) });
+    return `<div class="ar-row"><img src="${esc(x.icon || '')}" alt=""><span class="ar-n">${esc(x.name)}</span><span class="ar-wr">${pct(x.winRate)}</span><span class="ar-g">${int(x.games)}</span></div>`;
+  };
+  const tiers = ARENA_TIERS.map(([k, label]) => `<div class="ar-tier ${k}"><div class="ar-h">${label}</div>${a.augments[k].length ? a.augments[k].map((x) => row(x, 'aug')).join('') : '<div class="muted small">Not enough games</div>'}</div>`).join('');
+  const item = (x) => { if (x.icon) addTip(x.icon, { kind: 'Item', name: x.name, ...(x.tip || {}) }); return `<img class="item" src="${esc(x.icon || '')}" alt="${esc(x.name)}">`; };
+  const core = a.core ? `<div class="pb-items">${a.core.items.map((x, i) => `${i ? '<span class="arrow">›</span>' : ''}${item(x)}`).join('')}${a.boots ? `<span class="arrow">+</span>${item(a.boots)}` : ''}</div><div class="muted small">${pct(a.core.winRate)} win rate · ${int(a.core.games)} games</div>` : '<div class="muted small">No core build yet.</div>';
+  const skills = a.skills.priority.length ? `<div class="ar-skills"><b>${a.skills.priority.join(' › ')}</b><span class="ar-order">${a.skills.order.map((k, i) => `<i class="${k === 'R' ? 'r' : ''}" title="Level ${i + 1}">${esc(k)}</i>`).join('')}</span></div>` : '';
+  const partnerList = [...a.partners, ...a.synergies.filter((x) => !a.partners.some((p) => p.champ.id === x.champ.id))].slice(0, 4);
+  const partners = partnerList.length ? partnerList.map((p) => `<span class="ar-partner ${p.teammate ? 'mate' : ''}" title="${esc(p.champ.name)}: ${pct(p.winRate)} win rate in ${int(p.games)} games${p.teammate ? ' (your teammate)' : ''}"><img src="${esc(p.champ.icon)}" alt="">${pct(p.winRate)}</span>`).join('') : '<span class="muted small">No partner data.</span>';
+  return `${head}
+    <div class="ar-stats">
+      <div class="stat"><div class="k">Avg. place</div><div class="v">${num(s.avgPlace, 2)}</div></div>
+      <div class="stat"><div class="k">1st place</div><div class="v">${pct(s.firstRate)}</div></div>
+      <div class="stat"><div class="k">Win rate</div><div class="v">${pct(s.winRate)}</div></div>
+      <div class="stat"><div class="k">Games</div><div class="v">${int(s.games)}</div></div>
+    </div>
+    ${skills ? `<div class="ar-sec">Skills</div>${skills}` : ''}
+    <div class="ar-sec">Best augments <span class="muted small">win rate · games</span></div>
+    <div class="ar-tiers">${tiers}</div>
+    <div class="ar-sec">Prismatic items</div>
+    <div class="ar-tier">${a.prismatic.length ? a.prismatic.map((x) => row(x, 'item')).join('') : '<div class="muted small">Not enough games</div>'}</div>
+    <div class="ar-sec">Core build</div>${core}
+    <div class="ar-sec">Good partners</div><div class="ar-partners">${partners}</div>
+    <p class="footnote">Sorted by win rate, only with at least ${int(a.minGames)} games. Data from op.gg (all regions), names from CommunityDragon.</p>`;
+}
+
 // Jungle: Gank-Bewertung pro Lane (ganks.js) – Urteil, Icons der wichtigen Fähigkeiten, ein Satz mit dem Warum
 const GANK_LABEL = { good: 'worth it', okay: 'okay', skip: 'rather not', unknown: 'unknown' };
 function ganksHtml(g) {
@@ -953,7 +989,7 @@ function renderPlayers(v) {
 // ---------- Tabs ----------
 
 function currentTab(v) {
-  const auto = v.inGame ? (v.playersFirst ? 'players' : 'plan') : v.myAction === 'ban' ? 'bans' : v.myAction === 'pick' ? 'picks' : v.myLocked || v.phase === 'FINALIZATION' ? 'plan' : 'picks';
+  const auto = v.mode === 'arena' ? 'players' : v.inGame ? (v.playersFirst ? 'players' : 'plan') : v.myAction === 'ban' ? 'bans' : v.myAction === 'pick' ? 'picks' : v.myLocked || v.phase === 'FINALIZATION' ? 'plan' : 'picks';
   const key = `${v.inGame}|${v.playersFirst}|${v.myAction}|${v.myLocked}|${v.phase === 'FINALIZATION'}`;
   if (key !== ui.autoKey) { ui.autoKey = key; ui.tab = 'auto'; }
   return ui.tab === 'auto' ? auto : ui.tab;
@@ -1146,13 +1182,13 @@ document.addEventListener('click', (e) => {
 
 // ---------- Champion-Seite ----------
 
-function openChampion(id, pos) {
+function openChampion(id, pos, mode) {
   ui.champOpen = true;
   ui.champId = Number(id);
   show(ui.base || 'idle');
   $('view-champ').scrollTop = 0;
   document.querySelector('.cp-main').scrollTop = 0;
-  api.openChampion(Number(id), pos || null);
+  api.openChampion(Number(id), pos || null, mode || ui.champMode || 'rift');
 }
 
 function closeChampion() {
@@ -1257,6 +1293,13 @@ $('cp-deep').addEventListener('click', (e) => {
 });
 
 $('cp-back').addEventListener('click', closeChampion);
+$('cp-mode').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (!b || !ui.champId) return;
+  ui.champMode = b.dataset.mode === 'arena' ? 'arena' : 'rift';
+  api.openChampion(ui.champId, null, ui.champMode);
+});
+
 $('cp-hero').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pool-toggle]');
   if (!b || b.disabled) return;
@@ -1457,6 +1500,17 @@ const itemImg = (x, i = 0, cls = 'item') => `<img class="${cls}" style="--i:${i}
 function renderChampPage(v) {
   ui.champ = v;
   const c = v.champ;
+  // Modus: Summoner's Rift oder Arena (eigene Karte über die ganze Breite)
+  const arenaMode = v.mode === 'arena';
+  $('view-champ').classList.toggle('arena', arenaMode);
+  const modeSeg = $('cp-mode');
+  for (const b of modeSeg.querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === (arenaMode ? 'arena' : 'rift'));
+  requestAnimationFrame(() => syncThumb(modeSeg, false));
+  if (arenaMode) {
+    paint($('cp-hero'), `<div class="cp-id"><img src="${esc(c.icon)}" alt=""><div><div class="cp-name">${esc(c.name)}</div><div class="cp-title">Arena</div></div></div>`);
+    paint($('cp-arena'), arenaHtml(v.arena));
+    return;
+  }
   // Lanes
   const lanesSeg = $('cp-lanes');
   const lanesHtml = `<span class="thumb"></span>${(v.lanes || []).map((l) => `<button class="press ${l.pos === v.pos ? 'active' : ''}" data-pos="${l.pos}" title="${num(l.share)}% of games">${esc(l.posName)}<span class="muted small"> ${num(l.share, 0)}%</span></button>`).join('')}`;
@@ -1585,9 +1639,20 @@ api.onSelect((v) => {
   renderBans(v);
   renderPlan(v);
   renderPlayers(v);
+  ui.champMode = v.mode === 'arena' ? 'arena' : 'rift'; // Champion-Seite öffnet im selben Modus
+  if (v.mode === 'arena') renderArenaSelect(v);
   applyTab(currentTab(v));
-  renderRunes(v.runes, v.data);
+  if (v.mode !== 'arena') renderRunes(v.runes, v.data);
 });
+
+// Arena: Picks, Bans und Spielplan sind für Summoner's Rift – stattdessen ein Hinweis, die Karte steht rechts
+function renderArenaSelect(v) {
+  const note = '<div class="empty-state"><strong>Arena</strong>Picks, bans and the game plan are made for Summoner\'s Rift. Your Arena build is on the right; the Players tab works as usual.</div>';
+  paint($('pick-list'), note);
+  paint($('ban-list'), note);
+  paint($('plan'), note);
+  paint($('rune-panel'), arenaHtml(v.arena));
+}
 
 // ---------- Seiten über der Basisansicht: Spielerprofil und Rückblick ----------
 // Kleiner Verlauf: Profil -> Spiel -> Profil eines Mitspielers … "Back" geht jeweils einen Schritt zurück.

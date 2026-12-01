@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('coach', {
   setRuneSource: (source) => ipcRenderer.invoke('set-rune-source', source),
   refreshData: () => ipcRenderer.invoke('refresh-data'),
   getChampions: () => ipcRenderer.invoke('get-champions'),
-  openChampion: (id, pos) => ipcRenderer.invoke('open-champion', id, pos),
+  openChampion: (id, pos, mode) => ipcRenderer.invoke('open-champion', id, pos, mode),
   closeChampion: () => ipcRenderer.invoke('close-champion'),
   deepSelect: (sel) => ipcRenderer.invoke('deep-select', sel),
   lookupPlayer: (q) => ipcRenderer.invoke('lookup-player', q),

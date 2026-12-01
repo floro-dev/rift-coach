@@ -8,6 +8,7 @@ const http = require('http');
 const lenArg = process.argv.indexOf('--length');
 const SELECT_LEN = lenArg > 0 ? Number(process.argv[lenArg + 1]) : 60;
 const cellArg = process.argv.indexOf('--cell');
+const ARENA = process.argv.includes('--arena'); // Champ Select im Arena-Modus (Queue 1700)
 const MY_CELL = cellArg > 0 ? Number(process.argv[cellArg + 1]) : 2; // eigene Position im Team (0 = Top … 4 = Support)
 
 const C = {
@@ -369,7 +370,7 @@ function route(url) {
   if (p === '/lol-gameflow/v1/gameflow-phase') return phase;
   if (p === '/lol-gameflow/v1/session') {
     const team = (from) => PLAYERS.slice(from, from + 5).map((x, i) => ({ puuid: x.puuid, championId: x.champ, selectedPosition: POS[i].toUpperCase(), summonerName: x.name }));
-    return { map: { id: 11 }, gameData: { gameId: gameIdAt(), queue: { mapId: 11, id: 420 }, teamOne: team(0), teamTwo: team(5) } };
+    return { map: { id: ARENA ? 30 : 11 }, gameData: { gameId: gameIdAt(), queue: ARENA ? { mapId: 30, id: 1700, gameMode: 'CHERRY' } : { mapId: 11, id: 420 }, teamOne: team(0), teamTwo: team(5) } };
   }
   if (p === '/liveclientdata/gamestats') {
     const t = sec - 5 - SELECT_LEN - LOADING_LEN;

@@ -71,7 +71,7 @@ Pick any accent color with the color wheel, set how much counter, synergy, meta,
 </td>
 <td width="50%" valign="top">
 <h3>And more</h3>
-<ul><li><b>Runes and spells in one click</b>: most played or highest win rate, from all players, one-tricks or pros. Flash stays on your key.</li><li><b>Hover tooltips</b> with Riot's official text for every item, rune, summoner spell and ability.</li><li><b>Bans</b> rated by pick chance times harm to your champion and team.</li><li><b>LP tracking</b> per ranked game while the app is running.</li><li><b>Tier list</b> with S+ to D grades, sortable by win rate, pick rate, ban rate and games.</li><li><b>Region and rank filter</b> for every statistic.</li></ul>
+<ul><li><b>Arena</b>: best augments per tier, prismatic items, core build, skill order and partners for every champion, in Arena champ select and on the champion page.</li><li><b>Runes and spells in one click</b>: most played or highest win rate, from all players, one-tricks or pros. Flash stays on your key.</li><li><b>Hover tooltips</b> with Riot's official text for every item, rune, summoner spell and ability.</li><li><b>Bans</b> rated by pick chance times harm to your champion and team.</li><li><b>LP tracking</b> per ranked game while the app is running.</li><li><b>Tier list</b> with S+ to D grades, sortable by win rate, pick rate, ban rate and games.</li><li><b>Region and rank filter</b> for every statistic.</li></ul>
 </td>
 </tr>
 </table>
@@ -103,7 +103,7 @@ Riot tolerates this kind of tool, but no third-party app can promise anything on
 
 **Where does the data come from?**
 Champion statistics from [lolalytics](https://lolalytics.com), pro games from [pros.lol](https://pros.lol),
-pro players from [lolpros.gg](https://lolpros.gg), champion and item data from Riot's Data Dragon, ability and item formulas for Deeper Item Thinking from
+pro players from [lolpros.gg](https://lolpros.gg), champion and item data from Riot's Data Dragon, Arena builds from [op.gg](https://op.gg), ability and item formulas for Deeper Item Thinking from
 [CommunityDragon](https://communitydragon.org). Optionally,
 [op.gg](https://op.gg) for all-time peak ranks and players on other servers (off by default, turn it on in Settings).
 Everything is cached and fetched sparingly.

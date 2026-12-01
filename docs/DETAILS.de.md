@@ -41,6 +41,13 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   - **One-Tricks** – nur Spieler, die hauptsächlich diesen Champion spielen (lolalytics "1trick").
   - **Pros** – die letzten Solo-Queue-Spiele von Profispielern (pros.lol): häufigste Runenseiten,
     beliebteste Items und jedes Spiel mit Spieler, Team, KDA, Gegner, Runen, Zaubern und Items.
+- **Arena:** In einer Arena-Champ-Select (Queue 1700/1710) zeigt die App statt Runen eine **Arena-Karte** für den
+  gewählten Champion: Ø-Platz, 1. Platz, Winrate, Skill-Priorität und häufigste Reihenfolge, die 3 besten Augments je Stufe
+  (Silber, Gold, Prismatic), die 3 besten Prismatic-Items, den häufigsten Kern-Build mit Stiefeln und gute Partner
+  (eigene Mitspieler hervorgehoben). Sortiert nach Winrate, nur mit mindestens 1 % der Spiele des Champions (mindestens 50).
+  Picks, Bans und Spielplan sind für Summoner's Rift und zeigen in Arena nur einen Hinweis; der Players-Tab bleibt.
+  Auf der Champion-Seite schaltet **Summoner's Rift | Arena** um. Daten: op.gg (alle Regionen, 12 h gespeichert),
+  Namen, Icons und Beschreibungen von CommunityDragon (`src/arena.js`). lolalytics hat für Arena keine Schnittstelle.
 - **Im Spiel:** Spielplan, Runen und Build aus der letzten Champ Select bleiben sichtbar, auch nach einem
   Neustart der App. Im **Ladebildschirm** springt die App für 20 Sekunden auf den Tab **Players**,
   danach auf den **Game plan**. Der Players-Tab bleibt jederzeit anklickbar.
