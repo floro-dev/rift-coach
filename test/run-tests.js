@@ -1634,6 +1634,59 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     for (const r of [top, mid, zed, noCc, bot]) assert.ok(!/undefined|NaN|null|\b0 s\b/.test(r.text), r.text);
   }
 
+  // ================= Arena: Aufbereitung der op.gg-Daten =================
+  {
+    const { arenaView, normalizeArenaStatic, fillDesc } = require('../src/arena');
+    const raw = require('./fixtures/arena/renata.json');
+    const st = normalizeArenaStatic({
+      cherry: require('./fixtures/arena/cherry-augments.json'),
+      arena: require('./fixtures/arena/arena-en.json'),
+      items: require('./fixtures/arena/items.json'),
+    });
+    const champs = { 145: { id: 145, name: "Kai'Sa", icon: 'k.png' }, 117: { id: 117, name: 'Lulu', icon: 'l.png' }, 875: { id: 875, name: 'Sett', icon: 's.png' } };
+    const v = arenaView(raw, { ...st, champs, teammates: [875] });
+    const close = (a, b, eps) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
+
+    // Übersicht
+    close(v.summary.avgPlace, 182613 / 54185, 0.001);
+    close(v.summary.firstRate, (10795 / 54185) * 100, 0.05);
+    close(v.summary.winRate, (28866 / 54185) * 100, 0.05);
+    assert.equal(v.summary.games, 54185);
+
+    // Skills: Priorität und die häufigste Reihenfolge dazu
+    assert.deepEqual(v.skills.priority, ['E', 'W', 'Q']);
+    assert.deepEqual(v.skills.order.slice(0, 5), ['Q', 'W', 'E', 'E', 'E']);
+
+    // Augments: je Stufe höchstens 3, genug Spiele, nach Winrate sortiert
+    const minGames = Math.max(50, Math.round(54185 * 0.01));
+    for (const tier of ['silver', 'gold', 'prismatic']) {
+      const list = v.augments[tier];
+      assert.ok(list.length > 0 && list.length <= 3, tier);
+      assert.ok(list.every((a) => a.games >= minGames && a.name && a.icon.startsWith('https://')), tier);
+      assert.ok(list.every((a, i) => i === 0 || list[i - 1].winRate >= a.winRate), `${tier} sortiert`);
+    }
+    assert.ok(v.augments.prismatic.some((a) => a.name === 'Protein Shake'));
+    assert.ok(v.augments.silver.every((a) => a.rarity === 'silver'));
+    const kit = [...v.augments.silver, ...v.augments.gold, ...v.augments.prismatic].find((a) => a.name === 'First-Aid Kit');
+    if (kit) assert.equal(kit.desc, 'Gain 20% Heal and Shield Power.');
+    assert.equal(fillDesc('Deal @Dmg*100@% more, @Missing@ ok', { Dmg: [0.15] }), 'Deal 15% more, ? ok');
+
+    // Items
+    assert.ok(v.prismatic.length > 0 && v.prismatic.length <= 3);
+    assert.ok(v.prismatic.every((x) => x.games >= minGames && x.name && x.icon.startsWith('https://')));
+    const maxCore = Math.max(...raw.data.core_items.map((c) => c.play));
+    assert.equal(v.core.games, maxCore, 'häufigster Kern-Build');
+    assert.equal(v.core.items.length, 3);
+    assert.equal(v.boots.name, 'Ionian Boots of Lucidity');
+
+    // Partner: höchstens 3, eigene Mitspieler markiert
+    assert.ok(v.synergies.length <= 3 && v.synergies.every((s) => s.champ && s.games >= minGames));
+    assert.ok(v.synergies.every((s, i) => i === 0 || v.synergies[i - 1].winRate >= s.winRate));
+    const sett = v.partners.find((p) => p.champ.id === 875);
+    assert.ok(sett && sett.teammate, 'Mitspieler in der Lobby wird mit Partner-Werten gezeigt');
+    assert.equal(arenaView(null, st), null);
+  }
+
   // ================= Hover-Texte aus Riots HTML =================
   {
     const { richText, itemTip } = require('../src/static-data');
