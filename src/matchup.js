@@ -135,8 +135,7 @@ function reasonsFor({ me, opp, meTrait, oppTrait, early, scaling, overall }) {
 
 // ---------- Spielplan ----------
 
-// laneTips: matchup-genaue Lane-Tipps sind da (lanetips.js) -> allgemeine Trade-Sätze entfallen
-function planFor({ pos, me, opp, phases, early, obj, laneOverview, laneTips = false, ganks = false }) {
+function planFor({ pos, me, opp, phases, early, obj, laneOverview, ganks = false }) {
   const steps = [];
   const mid = phases.find((p) => p.key === 'mid');
   const late = phases.find((p) => p.key === 'late');
@@ -154,8 +153,8 @@ function planFor({ pos, me, opp, phases, early, obj, laneOverview, laneTips = fa
     else if (early === 'neg') e.push('The enemies are stronger early: stay behind your minions and avoid early fights.', 'Ward the river and ask your jungler for help early.');
     else e.push('Even lane: watch the level 2 race and the enemy jungler.');
   } else {
-    if (early === 'pos') e.push(...(laneTips ? [] : [`Play aggressively early: trade when ${opp.name} goes for last hits.`]), 'Push the wave and use the pressure for plates, dragons or grubs.');
-    else if (early === 'neg') e.push('Farm safely: keep the wave near your tower and do not walk forward without vision.', laneTips ? 'Ask your jungler for help early.' : `Avoid long trades against ${opp.name} until your first item. Ask your jungler for help early.`);
+    if (early === 'pos') e.push(`Play aggressively early: trade when ${opp.name} goes for last hits.`, 'Push the wave and use the pressure for plates, dragons or grubs.');
+    else if (early === 'neg') e.push('Farm safely: keep the wave near your tower and do not walk forward without vision.', `Avoid long trades against ${opp.name} until your first item. Ask your jungler for help early.`);
     else e.push("Even lane: wave state and the enemy jungler's position decide it.");
   }
   if (obj?.firstBlood && (obj.firstBlood.sure === 'sicher' || (obj.firstBlood.sure === 'tendenz' && obj.firstBlood.side === early))) {
@@ -190,7 +189,7 @@ function planFor({ pos, me, opp, phases, early, obj, laneOverview, laneTips = fa
 
 // input: { me, opp, pos, vs, meTrait, oppTrait, laneOverview }
 //   vs: undefined = lädt · null = keine Daten · Daten von lolalytics (Matchup aus Sicht von "me")
-function analyzeMatchup({ me, opp, pos, vs, meTrait, oppTrait, laneOverview = null, laneTips = false, ganks = false }) {
+function analyzeMatchup({ me, opp, pos, vs, meTrait, oppTrait, laneOverview = null, ganks = false }) {
   if (!me || !opp) return { state: 'none' };
   if (vs === undefined) return { state: 'loading', me, opp };
   const n = vs?.header?.n || 0;
@@ -214,7 +213,7 @@ function analyzeMatchup({ me, opp, pos, vs, meTrait, oppTrait, laneOverview = nu
   }
 
   const reasons = reasonsFor({ me, opp, meTrait, oppTrait, early, scaling, overall: overall.side });
-  const plan = planFor({ pos, me, opp, phases: stats.phases, early, obj, laneOverview, laneTips, ganks });
+  const plan = planFor({ pos, me, opp, phases: stats.phases, early, obj, laneOverview, ganks });
   const lane = LANE_POS.has(pos);
 
   // Kurzfazit in einem Satz

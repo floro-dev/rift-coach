@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"><i></i><i></i></div>
 
   <header class="bar">
     <div class="brand"><span class="mark"></span>Rift Coach</div>
@@ -39,9 +38,6 @@
     <button class="icon-btn press" id="btn-pin" title="Keep window on top" aria-label="Keep window on top">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 2.2 13.8 6.4 11.5 7.3 9.4 9.4 9.9 12.4 8.8 13.5 2.5 7.2 3.6 6.1 6.6 6.6 8.7 4.5Z M5.4 10.6 2.3 13.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
     </button>
-    <button class="icon-btn press" id="btn-edit" title="Edit layout" aria-label="Edit layout">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="9" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="5" height="5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
-    </button>
     <button class="icon-btn press" id="btn-settings" title="Settings" aria-label="Settings">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h6M11 4.5h3M2 11.5h3M8 11.5h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="9.5" cy="4.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6.5" cy="11.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
@@ -49,7 +45,10 @@
 
   <div class="shell">
     <nav class="rail" id="roles" aria-label="Role">
-      <button class="rail-btn press" data-role="all" aria-label="All champions"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.6" y="2.6" width="14.8" height="14.8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6.6" y="6.6" width="6.8" height="6.8" rx=".6" fill="currentColor"/></svg><span class="lbl">All champions<small>Tier list, every role</small></span></button>
+      <button class="rail-btn press" data-role="arena" aria-label="Arena"><svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="10" rx="7.4" ry="5.6" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="10" cy="10" rx="3.4" ry="2.4" fill="currentColor"/><path d="M10 2.6v1.6M10 15.8v1.6M2.4 10h1.4M16.2 10h1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="lbl">Arena<small>Arena tier list</small></span></button>
+      <button class="rail-btn press" data-role="aram" aria-label="ARAM"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15.5 17 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 4.5h3.2M3 4.5v3.2M17 15.5h-3.2M17 15.5v-3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/></svg><span class="lbl">ARAM<small>ARAM tier list</small></span></button>
+      <span class="rail-sep"></span>
+      <button class="rail-btn press" data-role="all" aria-label="Tier list"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.6" y="2.6" width="14.8" height="14.8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6.6" y="6.6" width="6.8" height="6.8" rx=".6" fill="currentColor"/></svg><span class="lbl">Tier list<small>Every role</small></span></button>
       <button class="rail-btn press" data-role="auto" aria-label="Auto"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8l1.6 4.1 4.1 1.6-4.1 1.6L10 14.2l-1.6-4.1-4.1-1.6 4.1-1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M15.5 13.2l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="currentColor"/></svg><span class="lbl">Auto<small>Role from champ select</small></span></button>
       <span class="rail-sep"></span>
       <button class="rail-btn press" data-role="top" aria-label="Top"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 2.5h12.2l-2.3 2.3H4.8v7.6l-2.3 2.3z" fill="currentColor"/><path d="M17.5 5.3v12.2H5.3l2.3-2.3h7.6V7.6z" fill="currentColor" opacity=".38"/><rect x="8.3" y="8.3" width="3.4" height="3.4" fill="currentColor" opacity=".38"/></svg><span class="lbl">Top</span></button>
@@ -64,6 +63,7 @@
       <button class="rail-btn press" id="btn-me" aria-label="My profile"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.6 17c1-3 3.5-4.5 6.4-4.5s5.4 1.5 6.4 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="lbl">My profile</span></button>
     </nav>
   <div class="content">
+  <div id="update-note" class="update-note hidden"></div>
   <div id="warnings" class="warnings"></div>
 
   <main>
@@ -71,12 +71,14 @@
     <section id="view-idle" class="view idle">
       <div class="idle-head">
         <div>
+          <nav class="seg tl-mode" id="tl-mode" aria-label="Game mode"><span class="thumb"></span><button class="press active" data-tl="rift">Summoner's Rift</button><button class="press" data-tl="aram">ARAM</button><button class="press" data-tl="arena">Arena</button></nav>
           <h1 id="meta-title">Tier list</h1>
           <p class="lead" id="meta-sub"></p>
         </div>
-        <p class="idle-hint">Picks, bans, runes and your game plan open here when champ select starts.</p>
+        <p class="idle-hint" id="idle-hint">Picks, bans, runes and your game plan open here when champ select starts.</p>
       </div>
       <div id="podium" class="podium"></div>
+      <div id="movers" class="movers"></div>
       <div id="last-game"></div>
       <div class="panel">
         <div id="meta-table"></div>
@@ -89,24 +91,25 @@
         <div class="cp-bar">
           <button class="back press" id="cp-back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
           <nav class="seg" id="cp-lanes"><span class="thumb"></span></nav>
-          <nav class="seg" id="cp-mode"><span class="thumb"></span><button class="press active" data-mode="rift">Summoner's Rift</button><button class="press" data-mode="arena">Arena</button></nav>
+          <nav class="seg" id="cp-mode"><span class="thumb"></span><button class="press active" data-mode="rift">Summoner's Rift</button><button class="press" data-mode="aram">ARAM</button><button class="press" data-mode="arena">Arena</button></nav>
         </div>
+        <div id="cp-bench" class="panel cp-bench"></div>
         <div id="cp-hero" class="cp-hero"></div>
         <div id="cp-arena" class="panel cp-arena"></div>
         <div class="cp-grid">
           <div class="cp-col zone" data-zone="cp-1">
-            <div class="widget" data-widget="cp-build" data-name="Build order"><div class="panel" id="cp-build"></div></div>
-            <div class="widget" data-widget="cp-deep" data-name="Deeper Item Thinking"><div class="panel" id="cp-deep"></div></div>
-            <div class="widget" data-widget="cp-skills" data-name="Abilities"><div class="panel" id="cp-skills"></div></div>
+            <div class="widget"><div class="panel" id="cp-build"></div></div>
+            <div class="widget"><div class="panel" id="cp-deep"></div></div>
+            <div class="widget"><div class="panel" id="cp-skills"></div></div>
           </div>
           <div class="cp-col zone" data-zone="cp-2">
-            <div class="widget" data-widget="cp-tips" data-name="Advanced tips"><div class="panel" id="cp-tips"></div></div>
-            <div class="widget" data-widget="cp-counters" data-name="Matchups"><div class="panel" id="cp-counters"></div></div>
+            <div class="widget"><div class="panel" id="cp-tips"></div></div>
+            <div class="widget"><div class="panel" id="cp-counters"></div></div>
           </div>
         </div>
       </div>
       <aside class="cp-side zone" data-zone="cp-3">
-        <div class="widget" data-widget="cp-runes" data-name="Runes & build"><div class="panel rune-host" id="cp-runes"></div></div>
+        <div class="widget"><div class="panel rune-host" id="cp-runes"></div></div>
       </aside>
     </section>
 
@@ -148,24 +151,24 @@
     <!-- Champ Select -->
     <section id="view-select" class="view select hidden">
       <aside class="col draft zone" data-zone="sel-1">
-        <div class="widget" data-widget="team" data-name="Your team"><div class="panel">
+        <div class="widget"><div class="panel">
           <div class="panel-head"><h2>Your team</h2></div>
           <div id="allies" class="slots"></div>
           <div id="needs" class="needs"></div>
         </div></div>
-        <div class="widget" data-widget="enemies" data-name="Enemies"><div class="panel">
+        <div class="widget"><div class="panel">
           <div class="panel-head"><h2>Enemies</h2></div>
           <div id="enemies" class="slots"></div>
           <div id="enemy-damage"></div>
         </div></div>
-        <div class="widget" data-widget="bans" data-name="Banned"><div class="panel hidden" id="bans-panel">
+        <div class="widget"><div class="panel hidden" id="bans-panel">
           <div class="panel-head"><h2>Banned</h2></div>
           <div id="ban-icons" class="ban-icons"></div>
         </div></div>
       </aside>
 
       <div class="col center zone" data-zone="sel-2">
-        <div class="widget wide" data-widget="main" data-name="Picks, bans & game plan">
+        <div class="widget wide">
         <div class="phase" id="phase">
           <div>
             <div class="phase-title" id="phase-title">Champ Select</div>
@@ -206,7 +209,7 @@
       </div>
 
       <aside class="col runes zone" data-zone="sel-3">
-        <div class="widget" data-widget="runes" data-name="Runes & build"><div class="panel rune-host" id="rune-panel"></div></div>
+        <div class="widget"><div class="panel rune-host" id="rune-panel"></div></div>
       </aside>
     </section>
   </main>
@@ -249,12 +252,6 @@
       </div>
     </form>
   </dialog>
-
-  <div class="edit-bar" id="edit-bar">
-    <span class="eb-dot"></span><span>Editing layout · drag a widget by its handle, hide what you don't need</span>
-    <button class="mini-btn press" id="edit-reset">Reset</button>
-    <button class="btn press" id="edit-done">Done</button>
-  </div>
 
   <script src="app.js"></script>
 </body>

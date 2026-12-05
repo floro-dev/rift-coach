@@ -21,7 +21,7 @@ Every suggestion is scored on four parts you can see: against the enemy picks, w
 </td>
 <td width="50%" valign="top">
 <h3>A game plan for your lane</h3>
-How to play this exact matchup: <b>Trade when …</b> and <b>Play safe when …</b>, built from both champions' real abilities ("After Zed uses W, you have about 20 s to trade"). As jungler you get a gank rating for every lane: enemy escapes, CC on your side and when to go. Plus who wins early, mid and late, and your build with <b>Import runes</b>. Wrong lane opponent? Hover an enemy and click <b>vs me?</b>.<br><br><img src="docs/images/gameplan.png" alt="Matchup game plan with build" width="100%">
+How to play this exact matchup: who wins early, mid and late, and what to do in each phase. As jungler you get a gank rating for every lane: enemy escapes, CC on your side and when to go. Plus your build with <b>Import runes</b>. Wrong lane opponent? Hover an enemy and click <b>vs me?</b>.<br><br><img src="docs/images/gameplan.png" alt="Matchup game plan with build" width="100%">
 </td>
 </tr>
 <tr>
@@ -57,7 +57,7 @@ Start typing a name: friends and recent teammates show up with tag and icon, any
 <tr>
 <td width="50%" valign="top">
 <h3>Recap after every game</h3>
-Gold lead over time, biggest lead and comeback, and how every player did against their lane opponent at 10 and 15 minutes.<br><br><img src="docs/images/recap.png" alt="Post-game recap with gold graph" width="100%">
+Gold lead over time, biggest lead and comeback, and how every player did against their lane opponent at 10 and 15 minutes. <b>Your game</b> grades your own play against your average, lists every death with what it cost (ganks, objectives lost right after) and shows where your lane turned.<br><br><img src="docs/images/recap.png" alt="Post-game recap with your game report" width="100%">
 </td>
 <td width="50%" valign="top">
 <h3>Every champion, every role</h3>
@@ -71,7 +71,7 @@ Pick any accent color with the color wheel, set how much counter, synergy, meta,
 </td>
 <td width="50%" valign="top">
 <h3>And more</h3>
-<ul><li><b>Arena</b>: best augments per tier, prismatic items, core build, skill order and partners for every champion, in Arena champ select and on the champion page.</li><li><b>Runes and spells in one click</b>: most played or highest win rate, from all players, one-tricks or pros. Flash stays on your key.</li><li><b>Hover tooltips</b> with Riot's official text for every item, rune, summoner spell and ability.</li><li><b>Bans</b> rated by pick chance times harm to your champion and team.</li><li><b>LP tracking</b> per ranked game while the app is running.</li><li><b>Tier list</b> with S+ to D grades, sortable by win rate, pick rate, ban rate and games.</li><li><b>Region and rank filter</b> for every statistic.</li></ul>
+<ul><li><b>ARAM</b>: a tier list and an ARAM tab on every champion page with runes, items and skills from ARAM games. In ARAM champ select your champion's page opens by itself, with your bench ranked by ARAM win rate.</li><li><b>Arena</b>: a tier list with average place and 1st-place rate, plus best augments per tier, prismatic items, core build, skill order and partners for every champion. Lock in a champion in Arena and its Arena page opens by itself.</li><li><b>Runes, spells and item sets in one click</b>: most played or highest win rate, from all players, one-tricks or pros (item sets from all players and one-tricks). Flash stays on your key.</li><li><b>Hover tooltips</b> with Riot's official text for every item, rune, summoner spell and ability.</li><li><b>Bans</b> rated by pick chance times harm to your champion and team.</li><li><b>LP tracking</b> per ranked game while the app is running.</li><li><b>Tier list</b> with S+ to D grades, sortable by win rate, pick rate, ban rate and games.</li><li><b>Region and rank filter</b> for every statistic.</li></ul>
 </td>
 </tr>
 </table>
@@ -82,6 +82,8 @@ Pick any accent color with the color wheel, set how much counter, synergy, meta,
 2. Start it. Windows may show *"Windows protected your PC"* because the app is not signed with a paid
    certificate: click **More info**, then **Run anyway**.
 3. Start League of Legends. Rift Coach connects by itself and opens your next champ select.
+
+When a new version is out, a small notice at the top of the app links to the download.
 
 **From source** (needs [Node.js](https://nodejs.org) 20 or newer):
 

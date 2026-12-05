@@ -15,6 +15,8 @@
 // Zeilenformat der Matchup-/Synergie-Tabellen: [championId, Winrate, Δ1, Δ2, Pickrate, Spiele].
 // Δ2 ist der um die allgemeine Stärke beider Champions bereinigte Vorteil in Prozentpunkten.
 
+const { timedFetch } = require('./net');
+
 const HOSTS = { a1: 'https://a1.lolalytics.com/mega/', a3: 'https://a3.lolalytics.com/mega/' };
 // Rang-Filter von lolalytics. Reihenfolge = Anzeige in der Auswahl.
 const TIERS = [
@@ -192,7 +194,7 @@ const TRANSFORM = {
 
 class Lolalytics {
   // slugOf(championId) -> lolalytics-Name des Champions
-  constructor({ cache, slugOf, fetchImpl = fetch, now = Date.now, tier = DEFAULT_TIER, region = DEFAULT_REGION }) {
+  constructor({ cache, slugOf, fetchImpl = timedFetch, now = Date.now, tier = DEFAULT_TIER, region = DEFAULT_REGION }) {
     this.cache = cache;
     this.tier = validTier(tier);
     this.region = validRegion(region);
@@ -250,6 +252,21 @@ class Lolalytics {
     return this.peek('vs', `lola_${patch}_${this.scope()}_vs2_${id}_${pos}_${vsId}_${vsPos}`, 'a3', {
       ep: 'build-full', patch, c, lane: toLola(pos), vs, vslane: toLola(vsPos), tier: this.tier, region: this.region,
     });
+  }
+
+  // ARAM (Queue 450): ohne Lane und immer über alle Ränge – Ranked-Ränge passen nicht zur ARAM-Wertung
+  aramScope() {
+    return this.region === DEFAULT_REGION ? 'aram' : `aram@${this.region}`;
+  }
+
+  aramList(patch) {
+    return this.peek('list', `lola_${patch}_${this.aramScope()}_list`, 'a1', { ep: 'list', patch, tier: 'all', region: this.region, queue: 'aram' });
+  }
+
+  aramBuild(patch, id) {
+    const c = this.slugOf(id);
+    if (!c) return { data: null };
+    return this.peek('build', `lola_${patch}_${this.aramScope()}_abuild_${id}`, 'a1', { ep: 'build-full', patch, c, tier: 'all', region: this.region, queue: 'aram' });
   }
 
   // ---------- Buchführung für die Anzeige "Daten von …" ----------
@@ -328,7 +345,7 @@ class Lolalytics {
     const query = new URLSearchParams({ ep: params.ep, v: '1', patch: params.patch });
     for (const k of ['c', 'lane', 'vs', 'vslane']) if (params[k]) query.set(k, params[k]);
     query.set('tier', params.tier || this.tier);
-    query.set('queue', 'ranked');
+    query.set('queue', params.queue || 'ranked');
     query.set('region', params.region || this.region);
     try {
       const res = await this.fetch(`${HOSTS[host]}?${query}`, { headers: { 'User-Agent': 'RiftCoach (personal champ select tool)' } });

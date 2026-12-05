@@ -3,6 +3,8 @@
 // (Name und Tag) und denselben Server hat. Alte Namen zählen nicht, weil sie neu vergeben sein können.
 // Für das Team ein zweiter Abruf des Profils. Alles 24 h zwischengespeichert.
 
+const { timedFetch } = require('./net');
+
 const API = 'https://api.lolpros.gg';
 const TTL = 24 * 60 * 60 * 1000;
 const RETRY_AFTER_ERROR = 10 * 60 * 1000;
@@ -49,7 +51,7 @@ function currentTeam(profile) {
 }
 
 class LolPros {
-  constructor({ cache, fetchImpl = fetch, now = Date.now }) {
+  constructor({ cache, fetchImpl = timedFetch, now = Date.now }) {
     this.cache = cache;
     this.fetch = fetchImpl;
     this.now = now;

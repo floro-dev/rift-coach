@@ -111,6 +111,7 @@ function advancedTips(build, champ, { items, runeData, spells }) {
   const wr = build.header?.wr;
   const o = build.order || {};
   const itemName = (id) => items?.[id]?.name || `Item ${id}`;
+  const known = (x) => !items || Boolean(items[x.id]); // unbekannte IDs (z. B. ARAM-Sonderitems) nie in einem Tipp
 
   // Schneeball-Abhängigkeit: Winrate mit und ohne First Blood / ersten Turm
   const fb = build.objective?.blood1;
@@ -143,7 +144,7 @@ function advancedTips(build, champ, { items, runeData, spells }) {
   }
 
   // Erstes Item: bessere Alternative zum Standard?
-  const first = (o.item1 || []).filter((x) => x.n >= 1000);
+  const first = (o.item1 || []).filter((x) => x.n >= 1000 && known(x));
   if (first.length >= 2) {
     const c = better(first[1], first[0], 1000) || (first[2] && better(first[2], first[0], 1000));
     const alt = c && (better(first[1], first[0], 1000) ? first[1] : first[2]);
@@ -156,7 +157,7 @@ function advancedTips(build, champ, { items, runeData, spells }) {
     const starters = new Set((o.start || []).flatMap((s) => s.ids));
     const consumable = new Set([2003, 2031, 2033, 2055, 2010, 2138, 2139, 2140, 3340, 3363, 3364]);
     const early = (o.early || [])
-      .filter((x) => x.pr >= 10 && x.n >= 2000 && !starters.has(x.id) && !consumable.has(x.id))
+      .filter((x) => x.pr >= 10 && x.n >= 2000 && !starters.has(x.id) && !consumable.has(x.id) && known(x))
       .map((x) => ({ ...x, d: x.wr - wr }));
     const good = early.filter((x) => x.d >= 1.5).sort((a, b) => b.d - a.d)[0];
     const bad = early.filter((x) => x.d <= -1.5).sort((a, b) => a.d - b.d)[0];
@@ -180,7 +181,7 @@ function advancedTips(build, champ, { items, runeData, spells }) {
   }
 
   // Schuhe
-  const bt = (o.boots || []).filter((x) => x.n >= 1000 && x.id !== 1001);
+  const bt = (o.boots || []).filter((x) => x.n >= 1000 && x.id !== 1001 && known(x));
   if (bt.length >= 2) {
     const c = better(bt[1], bt[0], 1000);
     if (c) add('Items', `Boots: ${itemName(bt[1].id)} wins ${de1(bt[1].wr)}% vs ${de1(bt[0].wr)}% for ${itemName(bt[0].id)} (${pts(c.d)}).`, 1.2 + c.z / 4);

@@ -1,4 +1,4 @@
-// Fähigkeiten eines Champions als Fakten für die Lane-Tipps: Abklingzeit pro Rang, Reichweite und Art (Sprung,
+// Fähigkeiten eines Champions als Fakten für die Gank-Bewertung (ganks.js): Abklingzeit pro Rang, Reichweite und Art (Sprung,
 // Kontrolleffekt, Schild …). Quelle: Data-Dragon-Detail (championDetail in static-data.js), für jeden Champion vorhanden.
 // Die Art kommt aus Schlüsselwörtern der offiziellen Beschreibung; bekannte Fehlgriffe korrigiert OVERRIDES.
 

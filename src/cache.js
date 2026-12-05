@@ -106,4 +106,4 @@ function prepareDataDir(userData) {
   return dir;
 }
 
-module.exports = { DiskCache, prepareDataDir, DATA_DIR };
+module.exports = { DiskCache, prepareDataDir, DATA_DIR, OBSOLETE_KEYS };

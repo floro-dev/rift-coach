@@ -4,6 +4,8 @@
 // Die Seite ist keine offizielle Schnittstelle: Ändert sie sich, liefert das Modul null und die App
 // zeigt nur die Daten aus dem Client. Ein Abruf pro Spieler, 24 h zwischengespeichert.
 
+const { timedFetch } = require('./net');
+
 const TTL = 24 * 60 * 60 * 1000;
 const RETRY_AFTER_ERROR = 30 * 60 * 1000;
 const HEADERS = { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', Accept: 'text/html', 'Accept-Language': 'en-US,en;q=0.8' } };
@@ -94,7 +96,7 @@ function allTimePeak(page) {
 }
 
 class OpGG {
-  constructor({ cache, fetchImpl = fetch, now = Date.now }) {
+  constructor({ cache, fetchImpl = timedFetch, now = Date.now }) {
     this.cache = cache;
     this.fetch = fetchImpl;
     this.now = now;

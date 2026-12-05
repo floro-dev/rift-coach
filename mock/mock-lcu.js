@@ -9,6 +9,7 @@ const lenArg = process.argv.indexOf('--length');
 const SELECT_LEN = lenArg > 0 ? Number(process.argv[lenArg + 1]) : 60;
 const cellArg = process.argv.indexOf('--cell');
 const ARENA = process.argv.includes('--arena'); // Champ Select im Arena-Modus (Queue 1700)
+const ARAM = process.argv.includes('--aram'); // Champ Select im ARAM (Queue 450): Champion sofort zugeteilt, Bank zum Tauschen
 const MY_CELL = cellArg > 0 ? Number(process.argv[cellArg + 1]) : 2; // eigene Position im Team (0 = Top … 4 = Support)
 
 const C = {
@@ -251,9 +252,25 @@ function timeline(gameId) {
     for (let i = 0; i < p.stats.deaths; i++) {
       const ts = Math.floor(Math.pow(r(), 1.2) * g.gameDuration * 1000);
       const f = frames[Math.min(frames.length - 1, Math.floor(ts / 60000))];
-      f.events.push({ type: 'CHAMPION_KILL', timestamp: ts, victimId: p.participantId, killerId: 0 });
+      // Killer und Helfer aus dem anderen Team (manchmal Turm/Vasallen = 0)
+      const foes = g.participants.filter((x) => x.teamId !== p.teamId).map((x) => x.participantId);
+      const killerId = r() < 0.1 ? 0 : foes[Math.floor(r() * foes.length)];
+      const helpers = foes.filter((id) => id !== killerId && r() < 0.25);
+      f.events.push({ type: 'CHAMPION_KILL', timestamp: ts, victimId: p.participantId, killerId, assistingParticipantIds: helpers });
     }
   });
+  // Türme (teamId = Team, dem der Turm gehörte) und Drachen für den Spiel-Coach
+  for (const team of [100, 200]) {
+    const takers = g.participants.filter((x) => x.teamId !== team).map((x) => x.participantId);
+    const lost = team === 100 ? 4 : 6;
+    for (let i = 0; i < lost; i++) {
+      const ts = Math.floor((0.3 + r() * 0.65) * g.gameDuration * 1000);
+      frames[Math.min(frames.length - 1, Math.floor(ts / 60000))].events.push({ type: 'BUILDING_KILL', timestamp: ts, teamId: team, killerId: takers[Math.floor(r() * takers.length)], buildingType: 'TOWER_BUILDING' });
+    }
+    const ts = Math.floor((0.25 + r() * 0.5) * g.gameDuration * 1000);
+    frames[Math.min(frames.length - 1, Math.floor(ts / 60000))].events.push({ type: 'ELITE_MONSTER_KILL', timestamp: ts, killerId: takers[0], monsterType: 'DRAGON' });
+  }
+  for (const fr of frames) fr.events.sort((x, y) => x.timestamp - y.timestamp);
   return { frames };
 }
 
@@ -312,6 +329,42 @@ function session(t) {
 
   const phase = s < 8 ? 'PLANNING' : s < 44 ? 'BAN_PICK' : 'FINALIZATION';
   const phaseEnd = s < 8 ? 8 : s < 44 ? 44 : 60;
+  if (ARAM) {
+    // ARAM: jeder hat sofort einen Champion; nach der Hälfte tausche ich Lux gegen Ezreal von der Bank
+    const swapped = s >= 30;
+    const champs = [C.Garen, C.Sett, swapped ? C.Ezreal : C.Lux, C.Jinx, C.Thresh];
+    return {
+      gameId: gameIdAt(),
+      localPlayerCellId: MY_CELL,
+      benchEnabled: true,
+      benchChampions: (swapped ? [C.Lux, C.Viktor, C.Fizz] : [C.Ezreal, C.Viktor, C.Fizz]).map((championId) => ({ championId, isPriority: false })),
+      rerollsRemaining: 1,
+      myTeam: [0, 1, 2, 3, 4].map((cell) => ({
+        cellId: cell, assignedPosition: '', championId: champs[cell], championPickIntent: 0,
+        puuid: PLAYERS[cell].puuid, gameName: PLAYERS[cell].name, tagLine: PLAYERS[cell].tag, nameVisibilityType: 'VISIBLE',
+      })),
+      theirTeam: [5, 6, 7, 8, 9].map((cell) => ({ cellId: cell, assignedPosition: '', championId: 0, championPickIntent: 0, puuid: '', nameVisibilityType: 'HIDDEN' })),
+      actions: [],
+      bans: { myTeamBans: [], theirTeamBans: [] },
+      timer: { phase: 'FINALIZATION', adjustedTimeLeftInPhase: Math.round(((60 - s) / 60) * SELECT_LEN * 1000) },
+    };
+  }
+  if (ARENA) {
+    // Arena: 6 Teams à 3, in myTeam nur das eigene Team, keine Lanes, Gegner unsichtbar
+    const first = Math.floor(MY_CELL / 3) * 3;
+    return {
+      gameId: gameIdAt(),
+      localPlayerCellId: MY_CELL,
+      myTeam: [first, first + 1, first + 2].map((cell) => ({
+        cellId: cell, assignedPosition: '', championId: lockedBy(cell), championPickIntent: hover[cell] || 0,
+        puuid: PLAYERS[cell].puuid, gameName: PLAYERS[cell].name, tagLine: PLAYERS[cell].tag, nameVisibilityType: 'VISIBLE',
+      })),
+      theirTeam: [],
+      actions,
+      bans: { myTeamBans: [], theirTeamBans: [] },
+      timer: { phase, adjustedTimeLeftInPhase: Math.round(((phaseEnd - s) / 60) * SELECT_LEN * 1000) },
+    };
+  }
   return {
     gameId: gameIdAt(),
     localPlayerCellId: MY_CELL,
@@ -336,6 +389,8 @@ let pages = [
 ];
 let nextPage = 10;
 let mySpells = [14, 4]; // Ignite auf D, Flash auf F
+const ITEM_SETS = '/lol-item-sets/v1/item-sets/4242/sets';
+let itemSets = { accountId: 4242, itemSets: [{ title: 'My own set', uid: 'own-1', blocks: [] }], timestamp: 0 };
 
 function write(method, p, body) {
   if (method === 'DELETE' && p.startsWith('/lol-perks/v1/pages/')) {
@@ -350,6 +405,11 @@ function write(method, p, body) {
     pages.push(page);
     console.log(`[mock] Runenseite angelegt: ${page.name} ${JSON.stringify(page.selectedPerkIds)}`);
     return { status: 200, body: page };
+  }
+  if (method === 'PUT' && p === ITEM_SETS) {
+    itemSets = { ...body, timestamp: Date.now() };
+    console.log(`[mock] Item-Sets gespeichert: ${(body.itemSets || []).map((s) => `${s.title} [${s.blocks.map((b) => `${b.type}:${b.items.map((x) => x.id).join(',')}`).join(' ')}]`).join(' | ')}`);
+    return { status: 201 };
   }
   if (method === 'PATCH' && p === '/lol-champ-select/v1/session/my-selection') {
     mySpells = [body.spell1Id, body.spell2Id];
@@ -370,7 +430,8 @@ function route(url) {
   if (p === '/lol-gameflow/v1/gameflow-phase') return phase;
   if (p === '/lol-gameflow/v1/session') {
     const team = (from) => PLAYERS.slice(from, from + 5).map((x, i) => ({ puuid: x.puuid, championId: x.champ, selectedPosition: POS[i].toUpperCase(), summonerName: x.name }));
-    return { map: { id: ARENA ? 30 : 11 }, gameData: { gameId: gameIdAt(), queue: ARENA ? { mapId: 30, id: 1700, gameMode: 'CHERRY' } : { mapId: 11, id: 420 }, teamOne: team(0), teamTwo: team(5) } };
+    const queue = ARENA ? { mapId: 30, id: 1700, gameMode: 'CHERRY' } : ARAM ? { mapId: 12, id: 450, gameMode: 'ARAM' } : { mapId: 11, id: 420 };
+    return { map: { id: queue.mapId }, gameData: { gameId: gameIdAt(), queue, teamOne: team(0), teamTwo: team(5) } };
   }
   if (p === '/liveclientdata/gamestats') {
     const t = sec - 5 - SELECT_LEN - LOADING_LEN;
@@ -395,7 +456,7 @@ function route(url) {
   if (p === '/lol-match-history/v1/recently-played-summoners') {
     return OTHERS.map((n, i) => ({ puuid: `mock-o${i}`, gameName: n, tagLine: 'EUW', gameCreationDate: new Date(Date.now() - i * 3600e3).toISOString() }));
   }
-  if (p === '/lol-summoner/v1/current-summoner') return { puuid: 'mock-p2', gameName: 'You', tagLine: 'EUW', summonerLevel: 156, profileIconId: 4568 };
+  if (p === '/lol-summoner/v1/current-summoner') return { puuid: 'mock-p2', summonerId: 4242, gameName: 'You', tagLine: 'EUW', summonerLevel: 156, profileIconId: 4568 };
   if (p === '/riotclient/region-locale') return { region: 'EUW', locale: 'en_GB' };
   if ((m = p.match(/^\/lol-summoner\/v2\/summoners\/puuid\/(.+)$/))) {
     const pl = byPuuid[m[1]];
@@ -421,6 +482,7 @@ function route(url) {
   }
   if (p === '/lol-end-of-game/v1/eog-stats-block') return phase === 'EndOfGame' ? eogBlock(gameIdAt()) : undefined;
   if (p === '/lol-perks/v1/pages') return pages;
+  if (p === ITEM_SETS) return itemSets;
   if (p === '/lol-perks/v1/inventory') return { ownedPageCount: 2 };
   if (p === '/lol-champ-select/v1/pickable-champion-ids') return []; // leer = keine Einschränkung
   if (p === '/lol-champ-select/v1/session') return phase === 'ChampSelect' ? session(sec - 5) : undefined;

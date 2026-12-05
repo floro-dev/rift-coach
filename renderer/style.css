@@ -1,16 +1,17 @@
-/* Rift Coach – warmes Graphit, Akzentverlauf Pink → Pfirsich, Bewegungen mit Federkurven. */
+/* Rift Coach – „Nebel des Krieges“: nachtblaue Karte, Information hebt sich in helleren Tonstufen ab (wie aufgedeckte Sicht).
+   Bahnschrift (DIN) in normaler Breite für Zahlen und Titel, Segoe UI für Text. Akzent wählt der Nutzer (Farbrad). */
 
 :root {
-  --bg: #121014;
-  --surface: rgba(30, 26, 33, 0.72);
-  --surface-solid: #1c1920;
-  --surface-2: #25212a;
-  --surface-3: #312c37;
-  --line: rgba(255, 240, 250, 0.07);
-  --line-strong: rgba(255, 240, 250, 0.14);
-  --text: #f6f2f7;
-  --muted: #a69fab;
-  --faint: #6f6875;
+  --bg: #0f1722;          /* Nacht: unaufgedeckte Karte */
+  --surface: #151f2b;     /* Nebel: Grundfläche der Panels */
+  --surface-solid: #151f2b;
+  --surface-2: #1b2735;   /* aufgedeckt: Zeilen, Hover */
+  --surface-3: #253446;   /* beleuchtet: aktive Flächen */
+  --line: rgba(160, 190, 225, 0.08);
+  --line-strong: rgba(160, 190, 225, 0.16);
+  --text: #e8edf3;
+  --muted: #8e9db0;
+  --faint: #5b6a7c;
   --accent: #ff5f8f;
   --accent-2: #ffa35c;
   --grad: var(--accent); /* früher Verlauf Pink -> Pfirsich, jetzt einfarbig */
@@ -27,9 +28,9 @@
   --magic: #a98bff;
   --true: #e9e4ee;
 
-  --r-lg: 20px;
-  --r: 14px;
-  --r-sm: 9px;
+  --r-lg: 10px;
+  --r: 8px;
+  --r-sm: 6px;
 
   --ease: cubic-bezier(0.28, 0.11, 0.32, 1);      /* Apple-typisch: weich auslaufend */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -63,12 +64,6 @@ img { display: block; }
 .pos { color: var(--pos); }
 .neg { color: var(--neg); }
 
-/* Hintergrund: zwei langsam treibende Farbschleier */
-.aurora { position: fixed; inset: 0; pointer-events: none; z-index: -1; overflow: hidden; }
-.aurora i { position: absolute; width: 60vw; height: 60vw; border-radius: 50%; filter: blur(110px); opacity: 0.16; }
-.aurora i:nth-child(1) { background: var(--accent); top: -34vw; left: -20vw; opacity: 0.09; }
-.aurora i:nth-child(2) { display: none; }
-@keyframes drift { to { transform: translate(8vw, 6vw) scale(1.12); } }
 
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
@@ -122,6 +117,11 @@ img { display: block; }
 .warnings:empty { display: none; }
 .warnings { padding: 8px 22px; background: rgba(255, 193, 92, 0.08); border-bottom: 1px solid rgba(255, 193, 92, 0.18); color: var(--warn); font-size: 12px; animation: slide-down 0.4s var(--ease-out); }
 .warnings div + div { margin-top: 3px; }
+.update-note { display: flex; align-items: center; gap: 12px; padding: 8px 22px; background: rgba(120, 190, 255, 0.08); border-bottom: 1px solid rgba(120, 190, 255, 0.2); font-size: 12px; animation: slide-down 0.4s var(--ease-out); }
+.update-note.hidden { display: none; }
+.update-note a { color: var(--accent); font-weight: 600; }
+.update-note .x { margin-left: auto; background: none; border: 0; color: inherit; opacity: 0.6; cursor: pointer; font-size: 14px; }
+.update-note .x:hover { opacity: 1; }
 @keyframes slide-down { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ---------- Grundgerüst ---------- */
@@ -759,6 +759,33 @@ img.portrait[data-champ]:hover { transform: scale(1.08); box-shadow: 0 0 0 2px v
 .rc-hero p { margin-top: 4px; }
 .rc-hl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
 .rc-hl .chip { margin: 0; }
+/* Coach pro Spiel im Rückblick */
+.gc-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.gc-col h3, .gc-sec h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; }
+.gc-col.pos h3 { color: var(--pos); }
+.gc-col.neg h3 { color: var(--neg); }
+.gc-pt { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); font-size: 12.5px; }
+.gc-pt span { color: var(--muted); }
+.gc-card { margin-bottom: 14px; }
+.gc-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px; gap: 10px; padding: 6px 4px; border-top: 1px solid var(--line); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.gc-row.head { border-top: 0; color: var(--muted); font-size: 11.5px; }
+.gc-row > :nth-child(n+2) { text-align: right; }
+.gc-row.good b { color: var(--pos); }
+.gc-row.bad b { color: var(--neg); }
+.gc-bottom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.gc-bottom > :only-child { grid-column: 1 / -1; }
+.gc-swing { margin-top: 6px; font-size: 12.5px; }
+.gc-swing.pos { color: var(--pos); }
+.gc-swing.neg { color: var(--neg); }
+.gc-death { display: grid; grid-template-columns: 40px 26px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.gc-death img, .gc-noimg { width: 26px; height: 26px; border-radius: 6px; }
+.gc-noimg { background: var(--surface-3); }
+.gc-t { font-variant-numeric: tabular-nums; color: var(--muted); }
+.gc-who small { color: var(--muted); }
+.gc-flags { grid-column: 3; display: flex; flex-wrap: wrap; gap: 4px; }
+.gc-flags:empty { display: none; }
+.gc-flags .chip { margin: 0; }
+@media (max-width: 980px) { .gc-top, .gc-bottom { grid-template-columns: minmax(0, 1fr); } }
 .rc-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .rc-team { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 10px 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .rc-team b { color: var(--text); margin-right: 4px; }
@@ -819,47 +846,11 @@ img.portrait[data-champ]:hover { transform: scale(1.08); box-shadow: 0 0 0 2px v
 .region-menu button { text-align: center; }
 .tier-btn { white-space: nowrap; }
 
-/* ---------- Layout bearbeiten ---------- */
+/* ---------- Widgets ---------- */
 
 .widget { position: relative; }
 .widget:has(> .panel.hidden) { display: none; }
 .widget.wide { display: flex; flex-direction: column; gap: 12px; }
-.widget.w-hidden { display: none; }
-.w-handle { display: none; }
-
-body.editing .widget { display: block; border-radius: var(--r-lg); outline: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; animation: wiggle-in 0.4s var(--spring); }
-body.editing .widget.wide { display: flex; }
-body.editing .widget > :not(.w-handle) { pointer-events: none; user-select: none; }
-body.editing .widget.w-hidden { opacity: 0.35; }
-body.editing .widget:has(> .panel.hidden) { display: block; }
-body.editing .widget:has(> .panel.hidden) > .panel.hidden { display: block !important; min-height: 60px; }
-body.editing .widget { padding-top: 34px; }
-body.editing .w-handle {
-  display: flex; align-items: center; gap: 8px; position: absolute; top: 0; left: 6px; z-index: 6;
-  padding: 4px 6px 4px 10px; border-radius: 99px; background: var(--surface-3); border: 1px solid var(--line-strong);
-  font-size: 11px; font-weight: 700; cursor: grab; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
-}
-.w-handle .grip { display: grid; grid-template-columns: repeat(2, 3px); gap: 2px; }
-.w-handle .grip i { width: 3px; height: 3px; border-radius: 50%; background: var(--muted); }
-.w-handle button { padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); font-size: 10.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
-.w-handle button:hover { color: var(--text); background: rgba(255, 255, 255, 0.12); }
-.widget.dragging { position: fixed; z-index: 50; pointer-events: none; transform-origin: 20px 20px; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55); border-radius: var(--r-lg); transition: none; animation: none; }
-.widget.dragging .w-handle { cursor: grabbing; }
-body.dragging-widget, body.dragging-widget * { cursor: grabbing !important; }
-.w-placeholder { border-radius: var(--r-lg); border: 2px dashed color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-soft); transition: height 0.3s var(--ease-out); }
-body.editing .zone { min-height: 80px; border-radius: var(--r-lg); transition: background 0.2s; }
-body.editing .zone.over { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-@keyframes wiggle-in { 0% { transform: scale(0.985); } 60% { transform: scale(1.004); } 100% { transform: none; } }
-
-.edit-bar {
-  position: fixed; left: 50%; bottom: 22px; z-index: 40; display: flex; align-items: center; gap: 12px;
-  padding: 8px 8px 8px 16px; border-radius: 99px; background: rgba(36, 31, 40, 0.95); backdrop-filter: blur(20px);
-  border: 1px solid var(--line-strong); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); font-size: 12.5px;
-  transform: translate(-50%, 140%); opacity: 0; transition: transform 0.55s var(--spring), opacity 0.3s var(--ease);
-}
-body.editing .edit-bar { transform: translate(-50%, 0); opacity: 1; }
-.eb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
-#btn-edit.on { background: var(--accent-soft); color: var(--accent); }
 
 /* ---------- Dialog ---------- */
 
@@ -931,6 +922,16 @@ h2 { font-family: var(--display); font-size: 14px; font-weight: 600; letter-spac
 .podium:empty { display: none; }
 .podium { margin-bottom: 22px; }
 .pod-cap { margin-bottom: 10px; font-size: 12.5px; color: var(--muted); }
+/* Gewinner/Verlierer des Patches */
+.movers:empty { display: none; }
+.movers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+.mv-col h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.mv { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.mv:hover { background: rgba(255, 255, 255, 0.04); }
+.mv img { width: 30px; height: 30px; border-radius: 6px; }
+.mv b { font-size: 13px; font-weight: 600; }
+.mv small { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
+.mv .r { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
 .pod-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .pod { position: relative; height: 236px; border-radius: 16px; overflow: hidden; text-align: left; background: var(--surface-solid); border: 1px solid var(--line); animation: pod-in 0.7s var(--ease-out) both; animation-delay: calc(var(--i) * 90ms); }
 .pod img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; transition: transform 0.8s var(--ease-out); }
@@ -1219,13 +1220,7 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
 .pb-dtext b { color: var(--text); font-weight: 650; margin-right: 4px; }
 .pb-dtext b.muted { color: var(--muted); }
 .pb-dwarn { color: var(--warn); font-size: 11px; white-space: nowrap; }
-/* Lane-Tipps im Spielplan: zwei Spalten, jede Zeile mit dem Icon der Fähigkeit */
-.lane-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 22px; }
-.lane-h { margin-bottom: 6px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.02em; }
-.lane-col.trade .lane-h { color: var(--pos); }
-.lane-col.safe .lane-h { color: var(--warn); }
-.lane-line { display: flex; align-items: flex-start; gap: 9px; padding: 5px 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
-.lane-line + .lane-line { border-top: 1px solid var(--line); }
+/* Fähigkeits-Icons in den Gank-Zeilen */
 .lane-ic { display: inline-flex; gap: 3px; flex: none; min-width: 24px; }
 .lane-ic img { width: 24px; height: 24px; border-radius: 6px; }
 /* Jungle: Gank-Bewertung pro Lane */
@@ -1340,9 +1335,34 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
 .cp-arena { display: none; }
 .champ.arena .cp-arena { display: block; }
 .champ.arena .cp-grid, .champ.arena .cp-side, .champ.arena #cp-lanes { display: none; }
-.champ.arena { grid-template-columns: minmax(0, 1fr) !important; } /* ohne rechte Spalte (Widget-Layout setzt die Spalten inline) */
-.champ.arena .cp-arena { max-width: 1100px; }
-.ar-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+.champ.arena { grid-template-columns: minmax(0, 1fr); } /* ohne rechte Spalte */
+.champ.arena .cp-arena { max-width: none; } /* füllt die Seite, auch im Vollbild */
+.cp-tier { justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cp-tier .k { font-size: 11.5px; font-weight: 600; color: var(--faint); }
+.cp-tier .grade { min-width: 72px; padding: 8px 18px; border-radius: 16px; font-size: 30px; text-align: center; }
+@container (max-width: 760px) { .cp-tier { justify-self: start; flex-direction: row; } .cp-tier .grade { min-width: 0; padding: 4px 12px; font-size: 18px; border-radius: 10px; } }
+.ar-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 24px; align-items: start; }
+.ar-bottom .ar-sec + .ar-tier { max-width: none; }
+/* Tierliste: Umschalter Summoner's Rift | Arena, Arena mit Durchschnittsplatz und 1. Plätzen */
+.tl-mode { margin-bottom: 14px; }
+#meta-table.arena .meta-row { grid-template-columns: 22px 28px minmax(0, 1fr) 42px 110px 64px 52px 52px 52px 64px; }
+#meta-table.aram .meta-row { grid-template-columns: 22px 28px minmax(0, 1fr) 42px 110px 58px 64px 52px; }
+/* ARAM: Bank-Helfer über der Champion-Seite */
+.cp-bench:empty { display: none; }
+.cp-bench { margin-bottom: 16px; }
+.cp-bench .panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.bench-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.bench-c { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.02); color: inherit; text-align: left; cursor: pointer; }
+.bench-c:hover { background: rgba(255, 255, 255, 0.05); }
+.bench-c.mine { border-color: var(--line-strong); }
+.bench-c.best { border-color: var(--pos); box-shadow: 0 0 0 1px var(--pos-soft) inset; }
+.bench-c .bench-img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
+.bench-c .bn { display: flex; flex-direction: column; min-width: 0; }
+.bench-c .bn b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bench-c .bn small { color: var(--muted); font-size: 11px; }
+.bench-c.best .bn small { color: var(--pos); }
+.bench-c .bs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ar-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 6px; }
 .ar-sec { margin: 14px 0 6px; font-size: 11.5px; font-weight: 650; color: var(--faint); }
 .ar-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 .ar-tier { display: flex; flex-direction: column; gap: 2px; }
@@ -1365,3 +1385,61 @@ dialog label.wt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr)
 .ar-partner { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
 .ar-partner img { width: 24px; height: 24px; border-radius: 50%; }
 .ar-partner.mate { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- Identität „Nebel des Krieges“ ----------
+   Hierarchie über Tonstufen statt Glas, Rahmen und Schatten. Kleinere Radien, nach Ebene gestaffelt:
+   Panels 10px, Zeilen und Schalter 6–8px, Porträts mit der Größe. Schmale Schriftbreiten bewusst nicht: wirken vertikal gestreckt. */
+
+.bar { background: var(--bg); backdrop-filter: none; }
+.mark { border-radius: 3px; box-shadow: none; }
+.panel, .block { background: var(--surface); border: 0; border-radius: var(--r-lg); backdrop-filter: none; }
+dialog { background: var(--surface-2); border-radius: 12px; backdrop-filter: none; }
+.swatches button.on { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 4px #fff; }
+
+/* Rail: Markierung wie auf der Minimap statt gefüllter Pille */
+.rail { background: var(--bg); backdrop-filter: none; }
+.rail:hover, .rail:focus-within { background: #121b27; box-shadow: 18px 0 40px rgba(4, 8, 14, 0.55); }
+.rail-btn { border-radius: 6px; }
+.rail-btn:hover { background: var(--surface); }
+.rail-btn.active { background: var(--surface-2); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.rail-btn.effective:not(.active) { background: transparent; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* Schalter und Knöpfe: rechteckig wie Beschilderung, nicht als Pille */
+.seg { border-radius: 8px; border: 0; background: var(--bg); }
+.seg .thumb { border-radius: 6px; background: var(--surface-3); box-shadow: none; }
+.seg button { border-radius: 6px; }
+.btn, .import-btn { border-radius: 7px; }
+.btn:hover, .import-btn:hover { box-shadow: none; filter: brightness(1.08); }
+.chip { border-radius: 5px; background: var(--surface-2); }
+.data-badge, .icon-btn { border-radius: 7px; }
+.data-badge:hover, .icon-btn:hover { background: var(--surface); }
+
+.card { border: 0; backdrop-filter: none; }
+.card:hover { background: var(--surface-2); box-shadow: none; }
+.stat { border-radius: 7px; background: var(--surface-2); }
+
+/* Aufklappmenüs und Tooltips: eine Stufe heller als das Panel darunter, ohne Glas */
+.menu, .results, .cp-graph .tip { background: #1e2b3b; backdrop-filter: none; }
+.menu, .results { border-radius: 10px; }
+
+/* Gold nur als Notenfarbe (S+-Abzeichen), nicht als Rahmen, Schein oder Namensfarbe: Gold auf Nachtblau sähe aus wie der Riot-Client */
+.pod.g-gold, .pm-card.g-gold { border-color: transparent; box-shadow: none; }
+.pod.g-gold .pod-info b, .meta-row.g-gold .nm { color: var(--text); }
+.meta-row.g-gold { background: none; }
+.grade.g-gold { box-shadow: none; }
+.pod.g-gold::before { display: none; }
+.pod::after { background: linear-gradient(180deg, transparent 38%, rgba(12, 18, 27, 0.94) 92%); }
+
+/* Offene Seite (Profil, Pool, Coach) bekommt dieselbe Minimap-Markierung wie der aktive Eintrag */
+#btn-me.on, #btn-pool.on, #btn-coach.on { background: var(--surface-2); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Kacheln und Karten ohne Rahmen: Abgrenzung nur über den Ton */
+.ph, .pcard, .pp-tiles .stat, .pm-card, .ps-card, .ct, .cc-card, .plan-build, .vs-hero, .cp-hero, .last-game, .bench-c, .pp-rank { border-color: transparent; }
+
+/* Porträts: Radius wächst mit der Größe, bleibt aber knapp */
+.portrait { border-radius: 8px; }
+.p-28 { border-radius: 6px; }
+.p-44 { border-radius: 9px; }
+.p-56 { border-radius: 11px; }
+.p-72 { border-radius: 13px; }
+

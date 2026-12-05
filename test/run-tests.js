@@ -114,6 +114,19 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     l2.list('16.22', 'utility');
     await settle();
     assert.ok(st2.has('lola_16.22_d2_plus_list2_utility'), 'alle Regionen: Schlüssel ohne Zusatz');
+    // ARAM: eigene Queue, ohne Lane, immer alle Ränge
+    l2.setRegion('euw');
+    calls2.length = 0;
+    l2.aramList('16.22');
+    l2.aramBuild('16.22', 103);
+    await settle();
+    assert.match(calls2[0], /^[^?]+\?ep=list&v=1&patch=16\.22&tier=all&queue=aram&region=euw$/, 'ARAM-Liste');
+    assert.match(calls2[1], /ep=build-full&v=1&patch=16\.22&c=ahri&tier=all&queue=aram&region=euw$/, 'ARAM-Build ohne Lane');
+    assert.ok(st2.has('lola_16.22_aram@euw_list'), 'eigener Cache-Schlüssel');
+    // ARAM-Schlüssel dürfen nicht unter die Aufräumregel für alte Formate fallen (sonst bei jedem Start gelöscht)
+    const { OBSOLETE_KEYS } = require('../src/cache');
+    for (const k of ['lola_16.22_aram_list', 'lola_16.22_aram@euw_list', 'lola_16.22_aram_abuild_103', 'lola_16.22_aram@euw_abuild_103']) assert.ok(!OBSOLETE_KEYS.stats.test(k), k);
+    assert.match(calls2[1], /c=ahri/);
     calls.length = 1;
   }
   lola.resetTracker();
@@ -461,15 +474,6 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
   const jgNew = analyzeMatchup({ me: viktor, opp: zedM, pos: 'jungle', laneOverview: jgOverview, vs: jgVs, ganks: true });
   assert.ok(!jgNew.plan[0].tips.some((t) => /^Gank targets:|^Cover:/.test(t)));
 
-  // Mit matchup-genauen Lane-Tipps entfallen die allgemeinen Trade-Sätze im frühen Plan, der Rest bleibt
-  const withLane = (vs) => analyzeMatchup({ me: viktor, opp: zedM, pos: 'middle', meTrait: tRanged, oppTrait: tAssassin, laneTips: true, vs });
-  const e2 = withLane(vsData(54, 3000, T([40, 360, 500, 900, 700, 350, 150], [25, 220, 280, 470, 360, 180, 75]), [55, 60, 45, 44], [56, 72, 44, 33]));
-  assert.ok(!e2.plan[0].tips.some((t) => t.includes('Play aggressively early: trade when')));
-  assert.ok(e2.plan[0].tips.some((t) => t.startsWith('Push the wave')), 'Push-Satz bleibt');
-  const f2 = withLane(vsData(51, 3000, T([40, 360, 500, 900, 700, 350, 150], [12, 140, 250, 470, 400, 210, 90]), [46, 55, 54, 47], [44, 70, 56, 33]));
-  assert.ok(!f2.plan[0].tips.some((t) => t.includes('Avoid long trades against')));
-  assert.ok(f2.plan[0].tips.some((t) => t.startsWith('Farm safely')), 'Farm-Satz bleibt');
-
   // Fall 3: zu wenige Spiele -> keine Aussage
   assert.equal(analyzeMatchup({ me: viktor, opp: zedM, pos: 'middle', vs: vsData(60, 80, T([5], [3]), null, null) }).state, 'no-data');
   assert.equal(analyzeMatchup({ me: viktor, opp: zedM, pos: 'middle', vs: undefined }).state, 'loading');
@@ -591,6 +595,9 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
   assert.ok(adv.some((t) => t.text.includes('Explosivstab')), 'früher Kauf mit klar höherer Winrate');
   assert.ok(!adv.some((t) => t.text.includes('Trank') || t.text.includes('Dorans')), 'Tränke und Start-Items fallen weg');
   assert.ok(!adv.some((t) => t.cat === 'Items'), '+0,2 Punkte beim ersten Item ist kein Tipp');
+  // Unbekannte Item-ID (z. B. ARAM-Sonderitem 9999): kein Tipp mit "Item 9999"
+  const unknownBoots = advancedTips({ header: { wr: 52 }, order: { boots: [{ id: 3020, wr: 52.2, n: 50000 }, { id: 9999, wr: 54.8, n: 30000 }], early: [{ id: 9999, wr: 58, pr: 20, n: 20000 }] } }, champs[C.Ahri], { items: IT, runeData, spells: {} });
+  assert.ok(!unknownBoots.some((t) => /Item \d+/.test(t.text)), unknownBoots.map((t) => t.text).join(' / '));
   assert.equal(championView({ champ: champs[C.Ahri], pos: 'middle', build: undefined }).state, 'loading');
   assert.equal(championView({ champ: champs[C.Ahri], pos: 'middle', build: null }).state, 'no-data');
 
@@ -965,6 +972,105 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.ok(sm.deaths15 != null && sm.deaths15 <= sm.d, 'Tode vor 15 aus der Timeline');
     assert.ok(sm.gold15 != null && sm.team15 != null);
     assert.equal(summarizeGame(gm, tl, { mePuuid: 'nobody', champs: champsAll }), null, 'ohne eigenen Spieler nichts');
+  }
+
+  // ================= Coach pro Spiel (Rückblick) =================
+  {
+    const { gameCoach } = require('../src/gamecoach');
+    const POSN = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+    const ids = [C.Garen, C.Vi, C.Ahri, C.Jinx, C.Thresh, C.Darius, C.LeeSin, C.Zed, C.Caitlyn, C.Blitzcrank];
+    // ich = 3 (Ahri Mid, Team 100), Lane-Gegner = 8 (Zed Mid, Team 200)
+    const game = {
+      gameId: 555, queueId: 420, mapId: 11, gameDuration: 1800, gameCreation: 1,
+      participantIdentities: ids.map((_, i) => ({ participantId: i + 1, player: { puuid: `p${i + 1}` } })),
+      participants: ids.map((cid, i) => ({ participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: cid, teamPosition: POSN[i % 5],
+        stats: { win: i < 5, kills: i === 2 ? 4 : 3, deaths: i === 2 ? 2 : 3, assists: 5, totalMinionsKilled: 200, neutralMinionsKilled: 0, goldEarned: 12000, totalDamageDealtToChampions: i === 2 ? 30000 : 15000, visionScore: i === 2 ? 30 : 20 } })),
+      teams: [{ teamId: 100 }, { teamId: 200 }],
+    };
+    // Gold je Minute: alle 3000 + 400/min; ich bis Minute 6 +100 vor Zed, ab Minute 8 −400; Team 100 ab Minute 18 deutlich vorne
+    const frames = [];
+    for (let m = 0; m <= 30; m++) {
+      const pf = {};
+      for (let i = 1; i <= 10; i++) {
+        let gold = 500 + 400 * m;
+        if (i === 3) gold += m <= 6 ? 100 : m >= 8 ? -400 : -150;
+        if (i <= 5 && i !== 3 && m >= 18) gold += 700;
+        pf[i] = { participantId: i, totalGold: gold, minionsKilled: 8 * m - (i === 3 && m >= 8 ? 10 : 0), jungleMinionsKilled: 0, level: 1 + Math.floor(m / 2) };
+      }
+      frames.push({ timestamp: m * 60000, participantFrames: pf, events: [] });
+    }
+    const ev = (ts, e) => frames[Math.floor(ts / 60000)].events.push({ timestamp: ts, ...e });
+    ev(6 * 60000 + 42000, { type: 'CHAMPION_KILL', killerId: 8, victimId: 3, assistingParticipantIds: [7] }); // Gank vor 15
+    ev(20 * 60000, { type: 'CHAMPION_KILL', killerId: 9, victimId: 3, assistingParticipantIds: [] });       // Team vorne
+    ev(20 * 60000 + 30000, { type: 'BUILDING_KILL', killerId: 9, teamId: 100, buildingType: 'TOWER_BUILDING' }); // unser Turm fällt
+    ev(20 * 60000 + 45000, { type: 'ELITE_MONSTER_KILL', killerId: 7, monsterType: 'DRAGON' });
+    ev(25 * 60000, { type: 'CHAMPION_KILL', killerId: 5, victimId: 8, assistingParticipantIds: [3] });       // fremder Tod: zählt nicht
+    const timeline = { frames };
+    const hist = [1, 2, 3, 4].map((i) => ({ v: 1, gameId: i, pos: 'middle', gold15: 200, cs10: 4, deaths15: 1, d: 5, kp: 50, dmgShare: 25, visionDiff: 2, kda: 3, csm: 7 }));
+    const gc = gameCoach(game, timeline, { mePuuid: 'p3', champs, history: [...hist, { v: 1, gameId: 555, gold15: 9999 }] });
+
+    // Tode: Zeit, Killer, Zahl der Gegner, Markierungen
+    assert.equal(gc.deaths.length, 2, 'nur eigene Tode');
+    assert.deepEqual([gc.deaths[0].t, gc.deaths[0].killer?.name, gc.deaths[0].enemies], ['6:42', 'Zed', 2]);
+    assert.ok(gc.deaths[0].flags.some((f) => f.kind === 'gank'), 'zwei Gegner vor Minute 15');
+    assert.ok(gc.deaths[1].flags.some((f) => f.kind === 'ahead' && /2\.4k/.test(f.text)), JSON.stringify(gc.deaths[1].flags));
+    const obj = gc.deaths[1].flags.find((f) => f.kind === 'objective');
+    assert.ok(obj && /tower/i.test(obj.text) && /0:30/.test(obj.text), 'Turm 30 s nach dem Tod');
+    assert.ok(!gc.deaths[0].flags.some((f) => f.kind === 'objective'));
+
+    // Lane: Kurve bis 15 und der Moment, in dem es kippt
+    assert.equal(gc.lane.opp.name, 'Zed');
+    assert.equal(gc.lane.curve.length, 16);
+    assert.deepEqual(gc.lane.curve[6], { t: 6, gold: 100, cs: 0 });
+    const drop = gc.lane.swings.find((s) => s.tone === 'neg');
+    assert.deepEqual([drop.from, drop.to, drop.delta], [6, 8, -500]);
+    assert.match(drop.text, /after your death at 6:42/);
+
+    // Zeugnis: Wert dieses Spiels und eigener Schnitt (ohne dieses Spiel)
+    const lane15 = gc.scorecard.find((s) => s.key === 'lane');
+    assert.deepEqual([lane15.value, lane15.avg, lane15.rating], [-400, 200, 'bad']);
+    assert.equal(gc.scorecard.find((s) => s.key === 'early').value, 1);
+    assert.ok(gc.work.some((w) => w.key === 'lane' && w.text), 'Lane als Baustelle mit Tipp');
+    assert.deepEqual(gc.good.map((w) => w.key), ['deaths', 'vision'], 'die zwei deutlichsten Stärken');
+    assert.ok(gc.good.length <= 2 && gc.work.length <= 2);
+    // ohne Verlauf: kein Schnitt, aber Zeugnis
+    assert.equal(gameCoach(game, timeline, { mePuuid: 'p3', champs, history: [] }).scorecard.find((s) => s.key === 'lane').avg, null);
+
+    // nur Summoner's Rift, nur mit Timeline und eigenem Spieler
+    assert.equal(gameCoach({ ...game, queueId: 450, mapId: 12 }, timeline, { mePuuid: 'p3', champs, history: [] }), null);
+    assert.equal(gameCoach(game, null, { mePuuid: 'p3', champs, history: [] }), null);
+    assert.equal(gameCoach(game, timeline, { mePuuid: 'x', champs, history: [] }), null);
+    // Remake (unter 5 Minuten): kein Zeugnis
+    assert.equal(gameCoach({ ...game, gameDuration: 200 }, timeline, { mePuuid: 'p3', champs, history: [] }), null, 'Remake');
+    // Sondermodi auf der Kluft (URF, One for All, Custom): Positionen geraten, also nichts
+    assert.equal(gameCoach({ ...game, queueId: 900 }, timeline, { mePuuid: 'p3', champs, history: [] }), null, 'URF');
+    assert.equal(gameCoach({ ...game, queueId: 0 }, timeline, { mePuuid: 'p3', champs, history: [] }), null, 'Custom');
+
+    // Schnitt nur aus Spielen derselben Rolle und desselben Kontos (alte Einträge ohne puuid zählen mit)
+    const jg = [11, 12, 13, 14].map((i) => ({ ...hist[0], gameId: i, pos: 'jungle', gold15: 5000 }));
+    const other = [21, 22, 23].map((i) => ({ ...hist[0], gameId: i, puuid: 'someone-else', gold15: -5000 }));
+    const mine = [31].map((i) => ({ ...hist[0], gameId: i, puuid: 'p3', gold15: 600 }));
+    const avgOf = (h) => gameCoach(game, timeline, { mePuuid: 'p3', champs, history: h }).scorecard.find((s) => s.key === 'lane');
+    assert.equal(avgOf([...hist, ...jg]).avg, 200, 'Jungle-Spiele zählen nicht in den Mid-Schnitt');
+    assert.equal(avgOf([...hist, ...other]).avg, 200, 'fremdes Konto zählt nicht');
+    assert.deepEqual([avgOf([...hist, ...mine]).avg, avgOf([...hist, ...mine]).avgGames], [280, 5]);
+    assert.equal(avgOf([...hist.slice(0, 2), ...jg]).avg, null, 'zu wenig Spiele in dieser Rolle');
+    const { summarizeGame } = require('../src/coach');
+    assert.equal(summarizeGame(game, timeline, { mePuuid: 'p3', champs }).puuid, 'p3', 'Zusammenfassung merkt das Konto');
+
+    // Bot-Lane: 2 gegen 2 ist kein Gank; erst ein dritter Gegner (oder ein Fremder in der Lane) zählt
+    const tl2 = { frames: frames.map((f) => ({ ...f, events: [] })) };
+    const ev2 = (ts, e) => tl2.frames[Math.floor(ts / 60000)].events.push({ timestamp: ts, ...e });
+    ev2(4 * 60000, { type: 'CHAMPION_KILL', killerId: 9, victimId: 4, assistingParticipantIds: [10] });   // Caitlyn + Blitzcrank
+    ev2(4 * 60000 + 20000, { type: 'BUILDING_KILL', killerId: 1, teamId: 200, buildingType: 'TOWER_BUILDING' }); // Gegner-Turm: kein Verlust
+    ev2(9 * 60000, { type: 'CHAMPION_KILL', killerId: 9, victimId: 4, assistingParticipantIds: [7] });    // Caitlyn + Lee Sin
+    ev2(9 * 60000 + 40000, { type: 'ELITE_MONSTER_KILL', killerId: 0, killerTeamId: 200, monsterType: 'DRAGON' }); // Drache ohne Champion-Killer
+    const bot = gameCoach(game, tl2, { mePuuid: 'p4', champs, history: [] });
+    assert.equal(bot.deaths.length, 2);
+    assert.ok(!bot.deaths[0].flags.some((f) => f.kind === 'gank'), '2v2 in der Bot-Lane');
+    assert.ok(!bot.deaths[0].flags.some((f) => f.kind === 'objective'), 'eigener Turmkill ist kein Verlust');
+    assert.ok(bot.deaths[1].flags.some((f) => f.kind === 'gank'), 'Jungler kommt dazu');
+    assert.ok(bot.deaths[1].flags.some((f) => f.kind === 'objective' && /Dragon 0:40/.test(f.text)), JSON.stringify(bot.deaths[1].flags));
   }
 
   // ================= Deeper Item Thinking (Theorycraft-Engine) =================
@@ -1502,7 +1608,7 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.ok(malph.bonusHp >= 800);
   }
 
-  // ================= Lane-Tipps: Fähigkeiten =================
+  // ================= Fähigkeiten (für die Gank-Bewertung) =================
   {
     const { abilityFacts, classify, parseCd } = require('../src/abilities');
     const lane = (n) => require(`./fixtures/lane/${n}.json`);
@@ -1544,52 +1650,6 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.ok(ab(sion, 'W').tags.includes('shield'));
     assert.equal(ab(facts('twistedfate', champ(4, 'Twisted Fate', 525)), 'E').cd.length, 0, 'keine Abklingzeit');
     assert.ok(!ab(facts('olaf', champ(2, 'Olaf', 125)), 'E').tags.includes('cc'), 'Olaf E: kein Kontrolleffekt');
-  }
-
-  // ================= Lane-Tipps: Regeln =================
-  {
-    const { abilityFacts } = require('../src/abilities');
-    const { laneTips } = require('../src/lanetips');
-    const C = {
-      ahri: { id: 103, name: 'Ahri', range: 550 }, darius: { id: 122, name: 'Darius', range: 175 }, syndra: { id: 134, name: 'Syndra', range: 550 },
-      orianna: { id: 61, name: 'Orianna', range: 525 }, vladimir: { id: 8, name: 'Vladimir', range: 450 }, zed: { id: 238, name: 'Zed', range: 125 },
-      yasuo: { id: 157, name: 'Yasuo', range: 175 }, twistedfate: { id: 4, name: 'Twisted Fate', range: 525 }, olaf: { id: 2, name: 'Olaf', range: 125 },
-    };
-    const F = (n) => abilityFacts(require(`./fixtures/lane/${n}.json`), C[n]);
-    const tips = (me, opp, early = 'even') => laneTips({ me: F(me), opp: F(opp), early, pos: 'middle' });
-    const texts = (t) => [...t.trade, ...t.safe].map((l) => l.text);
-
-    const ad = tips('ahri', 'darius', 'neg');
-    const tradeA = ad.trade.map((l) => l.text);
-    const safeA = ad.safe.map((l) => l.text);
-    assert.ok(tradeA.some((t) => t.includes('Darius') && t.includes('E') && t.includes('26 s')), 'Fenster nach Darius E');
-    assert.ok(tradeA.some((t) => t.includes('550') && t.includes('175')), 'Fernkampf: auto-attacken beim Last-Hit');
-    assert.ok(safeA.some((t) => t.includes('535')), 'Abstand zum Pull');
-    assert.ok(safeA.some((t) => /\bR\b/.test(t) && t.includes('level 6')), 'ab Level 6 R respektieren');
-    assert.ok(texts(ad).some((t) => t.includes('Hold') && t.includes('Charm')), 'Charm für den Sprung aufheben');
-    assert.deepEqual(ad.order, ['safe', 'trade'], 'früh im Nachteil: sicher spielen zuerst');
-    assert.deepEqual(tips('ahri', 'darius', 'pos').order, ['trade', 'safe']);
-    assert.ok([...ad.trade, ...ad.safe].every((l) => (/^Auto-attack/.test(l.text) ? true : l.icons.length && l.icons.every((i) => i.icon && i.key))), 'jede Zeile mit Fähigkeit hat ihr Icon');
-
-    const da = tips('darius', 'ahri');
-    assert.ok(da.trade.some((l) => l.text.includes('Charm')), 'Nahkampf: erst nach dem Charm reinlaufen');
-    assert.ok(!texts(da).some((t) => t.includes('550 vs 175')));
-
-    assert.ok(!texts(tips('syndra', 'orianna')).some((t) => /last hit/i.test(t)), 'beide Fernkampf: keine Last-Hit-Regel');
-    assert.ok(texts(tips('ahri', 'vladimir')).some((t) => t.includes('Vladimir') && /Transfusion|Sanguine Pool/.test(t)), 'Heilung/Pool von Vladimir');
-
-    // dieselbe Fähigkeit nicht in zwei Trade-Zeilen; keine Abstands-Regel über Engage-Reichweite (Ekko W 1600 = Zone)
-    const sv = tips('syndra', 'vladimir').trade.flatMap((l) => l.icons.map((i) => i.key));
-    assert.equal(new Set(sv).size, sv.length, 'Vladimir W nur einmal');
-    C.ekko = { id: 245, name: 'Ekko', range: 125 };
-    assert.ok(!texts(tips('orianna', 'ekko')).some((t) => t.includes('1600')));
-    assert.ok(!texts(tips('darius', 'ahri')).some((t) => /Charm, charm/.test(t)), 'Art nicht doppelt nennen');
-
-    for (const [me, opp] of [['ahri', 'darius'], ['darius', 'ahri'], ['syndra', 'orianna'], ['zed', 'yasuo'], ['twistedfate', 'olaf'], ['olaf', 'twistedfate'], ['vladimir', 'zed']]) {
-      const t = tips(me, opp);
-      assert.ok(t.trade.length <= 3 && t.safe.length <= 3, `${me} vs ${opp}: höchstens 3 Zeilen`);
-      for (const s of texts(t)) assert.ok(!/\b0 s\b|range 1\b|undefined|NaN|null/.test(s), `${me} vs ${opp}: ${s}`);
-    }
   }
 
   // ================= Jungle: Gank-Bewertung pro Lane =================
@@ -1652,10 +1712,20 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     close(v.summary.firstRate, (10795 / 54185) * 100, 0.05);
     close(v.summary.winRate, (28866 / 54185) * 100, 0.05);
     assert.equal(v.summary.games, 54185);
+    // Tier wie in der Arena-Tierliste (op.gg-Stufe 2 = A, Rang 52)
+    assert.equal(v.summary.grade, 'A');
+    assert.equal(v.summary.rank, 52);
 
     // Skills: Priorität und die häufigste Reihenfolge dazu
     assert.deepEqual(v.skills.priority, ['E', 'W', 'Q']);
     assert.deepEqual(v.skills.order.slice(0, 5), ['Q', 'W', 'E', 'E', 'E']);
+    // Siegquoten wie auf der Summoner's-Rift-Seite: Priorität und häufigste Reihenfolge
+    const mast = [...raw.data.skill_masteries].sort((a, b) => b.play - a.play)[0];
+    const ord = [...mast.builds].sort((a, b) => b.play - a.play)[0];
+    assert.equal(v.skills.priorityN, mast.play);
+    assert.equal(v.skills.priorityWr, Math.round((mast.win / mast.play) * 1000) / 10);
+    assert.equal(v.skills.orderN, ord.play);
+    assert.equal(v.skills.orderWr, Math.round((ord.win / ord.play) * 1000) / 10);
 
     // Augments: je Stufe höchstens 3, genug Spiele, nach Winrate sortiert
     const minGames = Math.max(50, Math.round(54185 * 0.01));
@@ -1669,7 +1739,17 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     assert.ok(v.augments.silver.every((a) => a.rarity === 'silver'));
     const kit = [...v.augments.silver, ...v.augments.gold, ...v.augments.prismatic].find((a) => a.name === 'First-Aid Kit');
     if (kit) assert.equal(kit.desc, 'Gain 20% Heal and Shield Power.');
-    assert.equal(fillDesc('Deal @Dmg*100@% more, @Missing@ ok', { Dmg: [0.15] }), 'Deal 15% more, ? ok');
+    assert.equal(fillDesc('Deal @Dmg*100@% more, @Missing@ ok', { Dmg: [0.15] }), 'Deal 15% more, ok', 'unbekannter Wert fällt weg statt "?"');
+    // Werte aus einfachen Berechnungen (nur benannte Datenwerte)
+    const named = (n) => ({ __type: 'NamedDataValueCalculationPart', mDataValue: n });
+    assert.equal(fillDesc('Deal @X*100@% more.', { A: [0.2] }, { X: { mFormulaParts: [named('A')] } }), 'Deal 20% more.');
+    assert.equal(fillDesc('Deal @X@ more.', { A: [0.2], B: [0.1] }, { X: { mFormulaParts: [named('A'), named('B')], mDisplayAsPercent: true } }), 'Deal 30% more.');
+    assert.equal(fillDesc('Deal @X@% more.', { A: [0.2] }, { X: { mFormulaParts: [named('A')], mDisplayAsPercent: true } }), 'Deal 20% more.', 'kein doppeltes %');
+    // Berechnung mit Werten aus Champion-Stats: Zahl fällt weg, Satz bleibt lesbar
+    assert.equal(fillDesc('Increase damage by @DamageAmp@.', {}, { DamageAmp: { mFormulaParts: [{ __type: 'StatByNamedDataValueCalculationPart', mDataValue: 'A' }] } }), 'Increase damage.');
+    assert.equal(fillDesc('Gain @Missing@ bonus Armor.'), 'Gain bonus Armor.');
+    // Kein Augment der Fixture zeigt noch Platzhalter
+    for (const a of Object.values(st.augments)) assert.ok(!/\?|@|\{\{/.test(a.desc), `${a.name}: ${a.desc}`);
     assert.equal(fillDesc('Gain %i:scaleAP% 60 Ability Power.'), 'Gain 60 Ability Power.', 'Icon-Platzhalter entfernt');
 
     // Items
@@ -1686,6 +1766,147 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     const sett = v.partners.find((p) => p.champ.id === 875);
     assert.ok(sett && sett.teammate, 'Mitspieler in der Lobby wird mit Partner-Werten gezeigt');
     assert.equal(arenaView(null, st), null);
+  }
+
+  // ================= Arena: Tierliste und eingelockter Champion =================
+  {
+    const { arenaTierView, arenaLockedChampion } = require('../src/arena');
+    const raw = require('./fixtures/arena/tier-list.json');
+    const champs = { 14: { id: 14, name: 'Sion' }, 50: { id: 50, name: 'Swain' }, 875: { id: 875, name: 'Sett' }, 350: { id: 350, name: 'Yuumi' }, 76: { id: 76, name: 'Nidalee' } };
+    const t = arenaTierView(raw, champs);
+    // 150 (Gnar) fehlt in champs, 60086 hat keine Werte: beide fallen raus
+    assert.deepEqual(t.rows.map((r) => r.champ.id), [14, 50, 875, 350, 76], 'nach op.gg-Rang sortiert');
+    assert.equal(t.patch, '16.23');
+    const sion = t.rows[0];
+    const s = raw.data.find((x) => x.id === 14).average_stats;
+    assert.equal(sion.rank, 1);
+    assert.equal(sion.tier, 0);
+    assert.equal(sion.gradeLabel, 'S+');
+    assert.equal(t.rows.find((r) => r.champ.id === 350).gradeLabel, 'S');
+    assert.equal(t.rows.find((r) => r.champ.id === 76).gradeLabel, 'D');
+    assert.equal(sion.games, s.play);
+    assert.equal(sion.wr, Math.round((s.win / s.play) * 1000) / 10);
+    assert.equal(sion.avgPlace, Math.round((s.total_place / s.play) * 100) / 100);
+    assert.equal(sion.firstRate, Math.round((s.first_place / s.play) * 1000) / 10);
+    assert.equal(sion.pr, Math.round(s.pick_rate * 1000) / 10);
+    assert.equal(sion.br, Math.round(s.ban_rate * 1000) / 10);
+    assert.equal(arenaTierView(null, champs), null);
+    assert.equal(arenaTierView({ data: [] }, champs), null);
+
+    // Eingelockter Champion: nur eine abgeschlossene eigene Pick-Aktion zählt, kein Hover
+    const pick = (actorCellId, championId, completed) => ({ actorCellId, championId, type: 'pick', completed });
+    const sel = (actions, me = 2) => ({ localPlayerCellId: me, actions, myTeam: [{ cellId: me, championId: 50, championPickIntent: 50 }] });
+    assert.equal(arenaLockedChampion(sel([[pick(2, 50, false)]])), null, 'Hover/laufende Wahl ist kein Lock');
+    assert.equal(arenaLockedChampion(sel([[{ actorCellId: 2, championId: 14, type: 'ban', completed: true }], [pick(1, 875, true)]])), null, 'Bann und fremder Pick zählen nicht');
+    assert.equal(arenaLockedChampion(sel([[pick(1, 875, true)], [pick(2, 50, true)]])), 50);
+    assert.equal(arenaLockedChampion(sel([[pick(2, 0, true)]])), null);
+    assert.equal(arenaLockedChampion({}), null);
+  }
+
+  // ================= Item-Set-Import =================
+  {
+    const { itemSetFor, mergeItemSets } = require('../src/itemsets');
+    const it = (id) => ({ id, name: `Item ${id}`, icon: 'x.png' });
+    const build = {
+      start: { items: [it(1056), it(2003)] },
+      core: { items: [it(3089), it(3020), it(3135)] },
+      options: [{ slot: 4, items: [it(3157), it(3089)] }, { slot: 5, items: [it(3157)] }, { slot: 6, items: [it(3116)] }],
+    };
+    const set = itemSetFor({ champId: 103, champName: 'Ahri', posName: 'Mid', build });
+    assert.equal(set.title, 'Rift Coach Ahri Mid');
+    assert.deepEqual(set.associatedChampions, [103]);
+    assert.deepEqual(set.associatedMaps, [11]);
+    assert.equal(set.uid, 'rift-coach-103');
+    assert.deepEqual(set.blocks.map((b) => b.type), ['Start', 'Core', 'Options']);
+    assert.deepEqual(set.blocks[0].items, [{ id: '1056', count: 1 }, { id: '2003', count: 1 }]);
+    assert.deepEqual(set.blocks[1].items.map((x) => x.id), ['3089', '3020', '3135'], 'Kern in Reihenfolge');
+    assert.deepEqual(set.blocks[2].items.map((x) => x.id), ['3157', '3116'], 'je Slot das erste Item, ohne Doppelte und ohne Kern-Items');
+    assert.equal(itemSetFor({ champId: 103, champName: 'Ahri', build: { start: build.start, core: null } }), null, 'ohne Kern-Build kein Set');
+    assert.deepEqual(itemSetFor({ champId: 103, champName: 'Ahri', build: { core: build.core } }).blocks.map((b) => b.type), ['Core'], 'leere Blöcke fallen weg');
+    assert.equal(itemSetFor({ champId: 103, champName: 'Ahri', build: { core: build.core } }).title, 'Rift Coach Ahri');
+    // Zweiter Import ersetzt das alte Rift-Coach-Set, eigene Sets bleiben
+    const merged = mergeItemSets([{ uid: 'rift-coach-103', title: 'Rift Coach Ahri Top' }, { uid: 'u1', title: 'My Ahri' }, { uid: 'u2', title: 'Rift Coach Ahri Mid' }], set);
+    assert.deepEqual(merged.map((s) => s.uid), ['u1', 'u2', 'rift-coach-103'], 'nur die eigene uid wird ersetzt');
+    // Eigenes Set mit zufällig gleichem Titel bleibt erhalten (nur unsere uid wird ersetzt)
+    assert.equal(mergeItemSets([{ uid: 'mine', title: set.title }], set).length, 2);
+    assert.equal(merged[2], set);
+    assert.deepEqual(mergeItemSets(undefined, set), [set]);
+    // ARAM: eigenes Set auf Howling Abyss, ersetzt nicht das Summoner's-Rift-Set
+    const aramSet = itemSetFor({ champId: 103, champName: 'Ahri', posName: 'ARAM', build, map: 'aram' });
+    assert.deepEqual([aramSet.uid, aramSet.map, aramSet.associatedMaps, aramSet.title], ['rift-coach-aram-103', 'HA', [12], 'Rift Coach Ahri ARAM']);
+    assert.equal(mergeItemSets([set], aramSet).length, 2);
+  }
+
+  // ================= ARAM =================
+  {
+    const { isAram, aramTierView, aramBench } = require('../src/aram');
+    assert.equal(isAram({ gameData: { queue: { id: 450, gameMode: 'ARAM' } } }), true);
+    assert.equal(isAram({ gameData: { queue: { id: 0, gameMode: 'ARAM', mapId: 12 } } }), true, 'Custom ARAM');
+    assert.equal(isAram({ gameData: { queue: { id: 2400, gameMode: 'KIWI', mapId: 12 } } }), false, 'Mayhem: keine Daten');
+    assert.equal(isAram({ gameData: { queue: { id: 420, gameMode: 'CLASSIC' } } }), false);
+    assert.equal(isAram(null), false);
+
+    const champs = { 1: { id: 1, name: 'Annie' }, 103: { id: 103, name: 'Ahri' }, 22: { id: 22, name: 'Ashe' }, 99: { id: 99, name: 'Lux' } };
+    const list = { avgWr: 50, champs: {
+      1: { rank: 3, grade: 2, wr: 53.1, pr: 5, br: 0, games: 60000 },
+      103: { rank: 1, grade: 1, wr: 55.2, pr: 10, br: 0, games: 112844 },
+      22: { rank: 5, grade: 6, wr: 51.0, pr: 8, br: 0, games: 250 },
+      777: { rank: 4, grade: 3, wr: 52, pr: 1, br: 0, games: 9000 }, // unbekannter Champion: fällt weg
+    } };
+    const prev = { champs: { 1: { wr: 51.0, games: 50000 }, 103: { wr: 55.0, games: 200 } } };
+    const t = aramTierView(list, prev, champs, new Set([22]));
+    assert.deepEqual(t.rows.map((r) => r.champ.id), [103, 1, 22], 'nach Rang');
+    assert.deepEqual(t.rows.map((r) => r.gradeLabel), ['S+', 'S', 'A-']);
+    assert.equal(t.rows[1].trend, 2.1);
+    assert.equal(t.rows[0].trend, null, 'Vorpatch unter 300 Spielen');
+    assert.equal(t.rows[2].inPool, true);
+    assert.equal(t.avgWr, 50);
+    assert.equal(aramTierView(null, null, champs), null);
+
+    // Bank: eigener Champion plus Bank, nach Winrate; neue und alte Form der Bank
+    const session = { localPlayerCellId: 2, myTeam: [{ cellId: 1, championId: 99 }, { cellId: 2, championId: 22 }], benchChampions: [{ championId: 1 }, { championId: 103 }, { championId: 555 }] };
+    const b = aramBench(session, list, champs);
+    assert.equal(b.mine, 22);
+    assert.deepEqual(b.rows.map((r) => r.champ.id), [103, 1, 22], 'unbekannte Champions fallen weg');
+    assert.equal(b.rows[0].best, true);
+    assert.equal(b.rows[2].mine, true);
+    assert.equal(b.rows.filter((r) => r.best).length, 1);
+    // zu wenige Spiele oder nicht in der Tierliste: keine Zahl, nie "best"
+    const thin = aramBench({ ...session, benchChampions: [{ championId: 99 }] }, { champs: { ...list.champs, 99: { rank: 0, grade: 1, wr: 70, games: 5000 }, 22: { rank: 5, grade: 6, wr: 60, games: 120 } } }, champs);
+    assert.ok(thin.rows.every((r) => r.wr == null && !r.best), JSON.stringify(thin.rows));
+    assert.deepEqual(aramBench({ ...session, benchChampions: undefined, benchChampionIds: [1] }, list, champs).rows.map((r) => r.champ.id), [1, 22]);
+    assert.equal(aramBench({ ...session, myTeam: [] }, list, champs), null, 'noch kein eigener Champion');
+    // ohne Liste: Champions trotzdem, ohne Zahlen und ohne "best"
+    const nb = aramBench(session, null, champs);
+    assert.deepEqual(nb.rows.map((r) => r.champ.id), [22, 1, 103]);
+    assert.ok(nb.rows.every((r) => r.wr == null && !r.best));
+  }
+
+  // ================= Gewinner/Verlierer des Patches =================
+  {
+    const { patchMovers } = require('../src/tierlist');
+    const rows = [2.1, -1.5, 0.4, null, -3.2, 1.0, 0].map((trend, i) => ({ id: i, trend }));
+    const m = patchMovers(rows);
+    assert.deepEqual(m.up.map((r) => r.trend), [2.1, 1.0, 0.4]);
+    assert.deepEqual(m.down.map((r) => r.trend), [-3.2, -1.5]);
+    assert.deepEqual(patchMovers(rows, 1).up.map((r) => r.trend), [2.1]);
+    assert.equal(patchMovers([{ trend: null }, { trend: undefined }]), null, 'ohne Vorpatch keine Liste');
+    assert.equal(patchMovers([]), null);
+    // Zu wenige Spiele im aktuellen Patch: nicht aussagekräftig
+    assert.equal(patchMovers([{ trend: 9, games: 40 }, { trend: -8, games: 299 }]), null);
+    assert.deepEqual(patchMovers([{ trend: 9, games: 40 }, { trend: 2, games: 300 }]).up.map((r) => r.trend), [2]);
+  }
+
+  // ================= Update-Hinweis =================
+  {
+    const { isNewer } = require('../src/update');
+    assert.equal(isNewer('v0.18.0', '0.17.0'), true);
+    assert.equal(isNewer('0.17.0', '0.17.0'), false);
+    assert.equal(isNewer('v0.16.9', '0.17.0'), false);
+    assert.equal(isNewer('0.17.10', '0.17.9'), true, 'numerisch, nicht als Text');
+    assert.equal(isNewer('', '0.17.0'), false);
+    assert.equal(isNewer('beta', '0.17.0'), false);
+    assert.equal(isNewer(undefined, '0.17.0'), false);
   }
 
   // ================= Hover-Texte aus Riots HTML =================
@@ -1748,6 +1969,60 @@ const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ 
     ps.get('x');
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(ps.get('x').historyFailed, false, 'nach 15 s erneut versucht');
+  }
+
+  // ================= Import in den Client (Runen, Item-Sets) =================
+  {
+    const { importRunes, importItemSet } = require('../src/clientimport');
+    // Fake-Client: merkt sich Aufrufe, Antworten je Pfad
+    const fake = (answers, reject = () => false) => {
+      const calls = [];
+      return {
+        calls,
+        creds: {},
+        get: async (p) => answers[p] ?? null,
+        request: async (m, p, body) => { calls.push([m, p, body]); if (reject(m, body)) throw new Error('HTTP 400'); return null; },
+      };
+    };
+    const page = { primaryStyleId: 8100, subStyleId: 8000, perkIds: [1, 2, 3, 4, 5, 6, 7, 8, 9] };
+    const mine = { id: 7, name: 'My Ahri', isDeletable: true, current: true, primaryStyleId: 8200, subStyleId: 8300, selectedPerkIds: [9, 8, 7, 6, 5, 4, 3, 2, 1] };
+    const full = { '/lol-perks/v1/pages': [mine], '/lol-perks/v1/inventory': { ownedPageCount: 1 } };
+
+    // volles Inventar, Client lehnt neue Seite ab: eigene Seite wird wiederhergestellt
+    let lcu = fake(full, (m, body) => m === 'POST' && body.name.startsWith('Rift Coach'));
+    await assert.rejects(importRunes(lcu, { champName: 'Ahri', page }));
+    const restore = lcu.calls.filter((c) => c[0] === 'POST').pop();
+    assert.equal(restore[2].name, 'My Ahri', 'abgelehnte Seite: alte Seite zurück');
+    assert.deepEqual(restore[2].selectedPerkIds, mine.selectedPerkIds);
+
+    // Normalfall: alte Seite ersetzt, Meldung nennt sie
+    lcu = fake(full);
+    const ok = await importRunes(lcu, { champName: 'Ahri', page });
+    assert.equal(ok.ok, true);
+    assert.match(ok.message, /replaced page "My Ahri"/);
+
+    // Item-Sets: eigene Sets bleiben, zweimal importieren ersetzt statt verdoppelt
+    const me = { summonerId: 5, accountId: 6, puuid: 'p' };
+    const store = { accountId: 6, itemSets: [{ title: 'Own 1' }, { title: 'Own 2' }] };
+    const build = { core: { items: [{ id: 3031 }] } };
+    lcu = fake({});
+    const setsPath = '/lol-item-sets/v1/item-sets/5/sets';
+    lcu.get = async (p) => (p === setsPath ? store : p.includes('current-summoner') ? me : null);
+    lcu.request = async (m, p, body) => { if (m === 'PUT') store.itemSets = body.itemSets; };
+    const r1 = await importItemSet(lcu, { champId: 222, champName: 'Jinx', posName: 'Bot', build });
+    assert.equal(r1.ok, true);
+    assert.equal(r1.me, me, 'frisches Konto zurück an main');
+    await importItemSet(lcu, { champId: 222, champName: 'Jinx', posName: 'Bot', build });
+    assert.deepEqual(store.itemSets.slice(0, 2).map((x) => x.title), ['Own 1', 'Own 2']);
+    assert.equal(store.itemSets.length, 3, 'kein zweites Rift-Coach-Set');
+
+    // Lesen schlägt fehl: nichts schreiben
+    let wrote = false;
+    lcu.get = async (p) => { if (p === setsPath) throw new Error('timeout'); return me; };
+    lcu.request = async () => { wrote = true; };
+    const r2 = await importItemSet(lcu, { champId: 222, champName: 'Jinx', build });
+    assert.equal(r2.ok, false);
+    assert.equal(wrote, false);
   }
 
   console.log('Alle Tests bestanden.');

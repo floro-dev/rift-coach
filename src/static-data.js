@@ -6,10 +6,10 @@
 //                          Champion-Einstufung (Schadensart, Robustheit, Kontrolle)
 const fs = require('fs');
 const path = require('path');
+const { timedFetch, getJson } = require('./net');
 
 const DDRAGON = 'https://ddragon.leagueoflegends.com';
 const CDRAGON = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global';
-const UA = { headers: { 'User-Agent': 'RiftCoach (personal champ select tool)' } };
 
 const patchOf = (version) => version.split('.').slice(0, 2).join('.');
 
@@ -54,12 +54,6 @@ function itemTip(it) {
     text: richText(html.replace(/<stats>[\s\S]*?<\/stats>/i, '')),
     plain: it.plaintext || '',
   };
-}
-
-async function getJson(url, fetchImpl) {
-  const res = await fetchImpl(url, UA);
-  if (!res.ok) throw new Error(`HTTP ${res.status} (${new URL(url).host})`);
-  return res.json();
 }
 
 function normalizeChampions(raw, version) {
@@ -118,7 +112,7 @@ function normalizeSpells(raw, version) {
 }
 
 // Lädt Patch, Champions und Runen. Ohne Internet: letzter gespeicherter Stand mit offline = true.
-async function loadStatic(cacheDir, fetchImpl = fetch) {
+async function loadStatic(cacheDir, fetchImpl = timedFetch) {
   fs.mkdirSync(cacheDir, { recursive: true });
   const newestCached = () => {
     const files = fs.readdirSync(cacheDir).filter((f) => /^static[678]-[\d.]+\.json$/.test(f)); // 6/7 = ältere Versionen ohne (alle) Grundwerte, nur als Notlösung offline
@@ -169,7 +163,7 @@ async function loadStatic(cacheDir, fetchImpl = fetch) {
 // Details eines Champions (Riots Tipps, Fähigkeiten). Eine Datei pro Champion, pro Patch zwischengespeichert.
 const detailCache = new Map();
 const detailPending = new Set();
-function championDetail(cacheDir, version, champ, onLoad, fetchImpl = fetch) {
+function championDetail(cacheDir, version, champ, onLoad, fetchImpl = timedFetch) {
   if (!champ?.ddId) return null;
   const key = `${version}_${champ.ddId}`;
   if (detailCache.has(key)) return detailCache.get(key);
@@ -211,7 +205,7 @@ function championDetail(cacheDir, version, champ, onLoad, fetchImpl = fetch) {
 }
 
 // Nur die Versionsnummer prüfen (für die regelmäßige Patch-Kontrolle).
-async function latestVersion(fetchImpl = fetch) {
+async function latestVersion(fetchImpl = timedFetch) {
   return (await getJson(`${DDRAGON}/api/versions.json`, fetchImpl))[0];
 }
 
@@ -246,7 +240,7 @@ function fallbackTrait(champ) {
 }
 
 // Eine Datei pro Champion, deshalb einmal pro Patch im Hintergrund und danach aus dem Cache.
-async function loadTraits(cacheDir, patch, champs, fetchImpl = fetch) {
+async function loadTraits(cacheDir, patch, champs, fetchImpl = timedFetch) {
   const file = path.join(cacheDir, `traits2-${patch}.json`);
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));

@@ -33,7 +33,7 @@ function summarizeGame(game, timeline, { mePuuid, champs }) {
   }
   const team15 = r.goldCurve?.find((x) => x.t === 15)?.v ?? null;
   return {
-    v: SUMMARY_VERSION,
+    v: SUMMARY_VERSION, puuid: mePuuid || null,
     gameId: r.gameId, at: r.at, queueId: r.queueId, duration: r.duration, win: me.win,
     champId: me.champ?.id ?? null, pos: me.pos || null, oppChampId: opp?.champ?.id ?? null,
     k: me.k, d: me.d, a: me.a, kda: me.kda, csm: me.csm, kp: me.kp, dmgShare: me.dmgShare,

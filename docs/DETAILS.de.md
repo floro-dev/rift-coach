@@ -24,13 +24,7 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   deshalb Früh, Mitte und Spät? Dazu jede Lane mit "früh stark / früh schwach", für Jungler mit Gank-Zielen.
   Oben die Zeile **Your build** (Runen, Zauber, Start, Core, Skills) mit dem Umschalter **Meta | Deeper**:
   Deeper ersetzt Core durch eine Zeile pro Build-Schritt, gerechnet gegen die echten Gegner (siehe Deeper Item Thinking).
-  Darunter **Your lane vs …** mit zwei Spalten, **Trade when …** und **Play safe when …** (höchstens je 3 Zeilen; wer
-  früh verliert, sieht „Play safe“ zuerst). Die Sätze kommen aus den Fähigkeiten beider Champions (Data Dragon:
-  Abklingzeit auf Rang 1, Reichweite, Art aus der offiziellen Beschreibung; `src/abilities.js`, `src/lanetips.js`):
-  Fenster nach einer wichtigen Fähigkeit mit langer Abklingzeit, Abstand zum weitesten Kontrolleffekt oder Sprung (bis 1000),
-  Fernkampf gegen Nahkampf (auto-attacken beim Last-Hit bzw. erst nach dem Kontrolleffekt reinlaufen), eigene Antwort auf
-  den gegnerischen Sprung, Schild oder Heilung des Gegners, und ab Level 6 seine R. Nicht im Jungle.
-  Als Jungler stattdessen **Ganks**: pro Lane (Top, Mid, Bot) *worth it*, *okay*, *rather not* oder *unknown* mit Begründung
+  Als Jungler darunter **Ganks**: pro Lane (Top, Mid, Bot) *worth it*, *okay*, *rather not* oder *unknown* mit Begründung
   (`src/ganks.js`). Jede Flucht des Gegners zählt −1 (Abklingzeit bis 6 s: −2; Sprünge nur auf einen Gegner und globale
   Teleports zählen nicht), jeder Kontrolleffekt deiner Laner +1 (höchstens 2), dein eigener +1, eine früh gewinnende Lane +1.
   Haben alle Fluchten eine lange Abklingzeit (ab 12 s) oder sind nur die R, steht dabei, nach welcher Fähigkeit du ganken solltest.
@@ -41,13 +35,26 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   - **One-Tricks** – nur Spieler, die hauptsächlich diesen Champion spielen (lolalytics "1trick").
   - **Pros** – die letzten Solo-Queue-Spiele von Profispielern (pros.lol): häufigste Runenseiten,
     beliebteste Items und jedes Spiel mit Spieler, Team, KDA, Gegner, Runen, Zaubern und Items.
-- **Arena:** In einer Arena-Champ-Select (Queue 1700/1710) zeigt die App statt Runen eine **Arena-Karte** für den
-  gewählten Champion: Ø-Platz, 1. Platz, Winrate, Skill-Priorität und häufigste Reihenfolge, die 3 besten Augments je Stufe
-  (Silber, Gold, Prismatic), die 3 besten Prismatic-Items, den häufigsten Kern-Build mit Stiefeln und gute Partner
-  (eigene Mitspieler hervorgehoben). Sortiert nach Winrate, nur mit mindestens 1 % der Spiele des Champions (mindestens 50).
-  Picks, Bans und Spielplan sind für Summoner's Rift und zeigen in Arena nur einen Hinweis; der Players-Tab bleibt.
+- **Arena:** Kein Live-Tracking (keine Champ-Select-Ansicht, keine Spielerliste, kein Spielplan, kein Rückblick).
+  Stattdessen eine **Arena-Tierliste** (oberster Knopf links oder **Summoner's Rift | Arena** über der Tierliste):
+  Stufe S+ bis D und Rang von op.gg, Winrate, Ø-Platz, 1.-Platz-Quote, Pick- und Banrate, Spiele.
+  Sobald du in Arena (Queue 1700/1710) einen Champion **einlockst** (nicht nur hoverst), öffnet sich seine
+  Champion-Seite im Arena-Tab: Arena-Tier rechts im Kopf, Ø-Platz, 1. Platz, Winrate, Fähigkeiten wie auf der
+  normalen Seite, die 3 besten Augments je Stufe (Silber, Gold, Prismatic), die 3 besten Prismatic-Items, den
+  häufigsten Kern-Build und gute Partner. Augments sortiert nach Winrate, nur mit mindestens 1 % der Spiele des
+  Champions (mindestens 50). Augment-Texte zeigen nur Zahlen, die sich aus den Daten ergeben; Werte, die von
+  Champion-Stats abhängen, fallen weg statt als "?" zu erscheinen.
   Auf der Champion-Seite schaltet **Summoner's Rift | Arena** um. Daten: op.gg (alle Regionen, 12 h gespeichert),
   Namen, Icons und Beschreibungen von CommunityDragon (`src/arena.js`). lolalytics hat für Arena keine Schnittstelle.
+- **ARAM:** Kein Live-Tracking (keine Picks, Bans, Spielplan oder Spielerliste, auch nicht im Spiel). Stattdessen:
+  **ARAM-Tierliste** (Knopf links oder **Summoner's Rift | ARAM | Arena** über der Tierliste) mit Note, Winrate,
+  Pickrate, Spielen und Trend, dazu Winners/Losers. Auf der Champion-Seite der Tab **ARAM**: Note und Rang, Verlauf,
+  Build-Reihenfolge, Fähigkeiten, Tipps und Runen aus ARAM-Spielen (nur Statistik, keine One-Tricks/Pros; Tipps zu
+  First Blood und erstem Turm fallen weg, weil sie für Summoner's Rift geschrieben sind). **Import items** legt ein
+  eigenes Set für Howling Abyss an. In der ARAM-Champ-Select (Queue 450) öffnet sich die ARAM-Seite des eigenen
+  Champions und folgt jedem Tausch; darüber zeigt **Your bench** den eigenen Champion und die Bank nach ARAM-Winrate,
+  der beste ist markiert. Getauscht wird nur im Client. Daten: lolalytics `queue=aram`, immer alle Ränge
+  (Ranked-Ränge passen nicht zur ARAM-Wertung), gewählte Region. Keine Matchups, keine Synergien, kein ARAM: Mayhem.
 - **Im Spiel:** Spielplan, Runen und Build aus der letzten Champ Select bleiben sichtbar, auch nach einem
   Neustart der App. Im **Ladebildschirm** springt die App für 20 Sekunden auf den Tab **Players**,
   danach auf den **Game plan**. Der Players-Tab bleibt jederzeit anklickbar.
@@ -118,6 +125,13 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
   (Anteil am Team), Vision und Items. Dazu der Vergleich mit dem direkten Gegner: Gold und CS bei 10 und 15 Minuten,
   Gold und Schaden am Ende. Direkt nach dem Spiel kommen die Werte vom End-of-Game-Bildschirm, der Goldverlauf
   folgt automatisch, sobald der Client das Match bereitstellt.
+  **Your game** (nur normale Kluft-Queues ohne Remakes unter 5 Minuten, sobald die Timeline da ist): Zeugnis mit den sieben Coach-Werten dieses Spiels
+  neben dem eigenen Schnitt aus den gespeicherten Spielen derselben Rolle und desselben Kontos (ab 3), daraus die zwei deutlichsten Stärken und Baustellen;
+  jeder eigene Tod mit Minute, Killer und Zahl der Gegner, markiert bei Gank vor Minute 15 (2+ Gegner, mindestens einer außerhalb der eigenen Lane; in der Bot-Lane zählen
+  beide Gegner zur Lane), bei 2k+
+  Team-Vorsprung und wenn der Gegner innerhalb von 60 s einen Turm oder ein episches Monster nimmt; Lane-Phase als
+  Golddifferenz zum Lane-Gegner bis Minute 15 mit der größten Wende in 2 Minuten (ab 400 Gold, mit Tod in dem
+  Zeitraum). Item-Käufe und Wards stehen nicht in der Timeline des Clients und fehlen darum (`src/gamecoach.js`).
 - **Import:** im Runen-Bereich übernimmt **Import runes & spells** die gewählte Runenseite in den Client
   (eine eigene Seite "Rift Coach" wird ersetzt, bei vollem Seiten-Inventar die aktuelle bearbeitbare Seite) und
   setzt in der Champ Select die empfohlenen Beschwörerzauber. Zauber, die du schon hast, bleiben auf ihrer Taste
@@ -143,8 +157,14 @@ Doppelklick auf **Rift Coach starten.bat** (oder die fertige Version aus den Git
     unterschätzte Schlüsselrunen, Items, Zauber und Skill-Reihenfolgen (nur bei signifikantem Unterschied),
     frühe Käufe, die mit Siegen einhergehen. Riots Grundlagen-Tipps sind eingeklappt.
   - **Deeper Item Thinking** (bisher 10 Magier und 7 Assassinen): zwei Items eines Build-Schritts rechnerisch verglichen, siehe unten.
-- **Layout anpassen:** Button mit den vier Kacheln oben rechts. Widgets am Griff ziehen (auch in andere Spalten),
-  ausblenden oder mit "Reset" zurücksetzen. Die Anordnung wird gespeichert.
+- **Item-Sets:** Neben "Import runes" legt **Import items** den angezeigten Build (Start, Kern, Optionen) als
+  Item-Set im Client an (Shop links). Ein älteres Rift-Coach-Set desselben Champions wird ersetzt, eigene Sets bleiben.
+- **Tierliste:** Über der Tabelle stehen **Winners/Losers this patch**: die drei größten Winrate-Änderungen zum
+  Vorpatch (nur mit mindestens 300 Spielen im Vorpatch). In Arena ausgeblendet.
+- **Update-Hinweis:** Gibt es auf GitHub eine neuere Version, erscheint oben ein Hinweis mit Download-Link
+  (wegklickbar pro Version). Es wird nichts automatisch heruntergeladen.
+- **Champ Select bei minimierter App:** Das Fenster erscheint wieder, ohne den Fokus zu stehlen, und blinkt in der Taskleiste.
+- Das frühere **Layout-Bearbeiten** (Widgets ziehen/ausblenden) ist entfernt; die Anordnung ist fest.
 
 Die Rolle kommt aus der Champ Select. Oben lässt sie sich jederzeit von Hand festlegen.
 Daneben stellst du den **Rang** ein: ab einem Rang (Gold+, Platin+, Smaragd+, Diamant+, Diamant II+,
@@ -270,6 +290,7 @@ src/coach.js         Coach: Stärken und Schwächen über die letzten Spiele
 src/theorycraft/     Deeper Item Thinking: Spieldaten, Formeln, Kampf-Simulation, Item-Vergleich, Texte
 src/lolpros.js       Profi-Erkennung über lolpros.gg
 src/recap.js         Rückblick nach dem Spiel
+src/gamecoach.js     Coach pro Spiel im Rückblick (Zeugnis, Tode, Lane-Phase)
 src/opgg.js          Saison-Historie und Bilanz von op.gg
 renderer/            Oberfläche
 ```

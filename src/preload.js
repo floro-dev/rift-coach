@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('coach', {
   openRecap: (id) => ipcRenderer.invoke('open-recap', id),
   closeRecap: () => ipcRenderer.invoke('close-recap'),
   importRunes: (payload) => ipcRenderer.invoke('import-runes', payload),
+  importItems: (payload) => ipcRenderer.invoke('import-items', payload),
   setLaneOpponent: (id) => ipcRenderer.invoke('set-lane-opponent', id),
   openPool: (pos) => ipcRenderer.invoke('open-pool', pos),
   closePool: () => ipcRenderer.invoke('close-pool'),
@@ -39,4 +40,7 @@ contextBridge.exposeInMainWorld('coach', {
   onStatus: on('status'),
   onSelect: on('select'),
   onIdle: on('idle'),
+  onArenaLock: on('arena-lock'),
+  onAramOpen: on('aram-open'),
+  onUpdate: on('update-available'),
 });

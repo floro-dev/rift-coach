@@ -5,6 +5,8 @@
 // werden über Basis-36-Verweise zusammengesetzt. resolveQwik baut daraus normale Objekte.
 // Die Schnittstelle ist nicht offiziell dokumentiert. Ändert sie sich, zeigt die App eine Meldung.
 
+const { timedFetch } = require('./net');
+
 const TTL = 3 * 60 * 60 * 1000;
 const MAX_AGE = 3 * 24 * 60 * 60 * 1000;
 const RETRY_AFTER_ERROR = 5 * 60 * 1000;
@@ -75,7 +77,7 @@ function transform(root) {
 }
 
 class Pros {
-  constructor({ cache, slugOf, fetchImpl = fetch, now = Date.now }) {
+  constructor({ cache, slugOf, fetchImpl = timedFetch, now = Date.now }) {
     this.cache = cache;
     this.slugOf = slugOf;
     this.fetch = fetchImpl;

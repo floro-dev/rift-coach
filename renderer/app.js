@@ -330,6 +330,14 @@ const SORTS = [
   { key: 'br', label: 'Ban', best: (a, b) => (b.br ?? -1e9) - (a.br ?? -1e9) },
   { key: 'games', label: 'Games', best: (a, b) => (b.games ?? -1e9) - (a.games ?? -1e9) },
 ];
+// Arena: Tier = op.gg-Rang, dazu Durchschnittsplatz (klein ist gut) und Anteil 1. Plätze
+const ARENA_SORTS = [
+  { key: 'grade', label: 'Tier', best: (a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) },
+  SORTS[1],
+  { key: 'avgPlace', label: 'Avg. place', best: (a, b) => (a.avgPlace ?? 1e9) - (b.avgPlace ?? 1e9) },
+  { key: 'firstRate', label: '1st', best: (a, b) => (b.firstRate ?? -1e9) - (a.firstRate ?? -1e9) },
+  ...SORTS.slice(2),
+];
 
 // Ladebildschirm-Bild eines Champions (gleiches Artwork wie im Ladebildschirm des Spiels)
 const loadingArt = (c) => {
@@ -339,31 +347,57 @@ const loadingArt = (c) => {
 // Angaben nebeneinander, getrennt durch Abstand statt Mittelpunkten
 const metaList = (parts) => `<span class="ml">${parts.filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</span>`;
 
-const SORT_WORD = { grade: 'Highest rated', wr: 'Highest win rate', pr: 'Most picked', br: 'Most banned', games: 'Most played' };
-const SORT_WORD_LOW = { grade: 'Lowest rated', wr: 'Lowest win rate', pr: 'Least picked', br: 'Least banned', games: 'Least played' };
+const SORT_WORD = { grade: 'Highest rated', wr: 'Highest win rate', pr: 'Most picked', br: 'Most banned', games: 'Most played', avgPlace: 'Best average place', firstRate: 'Most 1st places' };
+const SORT_WORD_LOW = { grade: 'Lowest rated', wr: 'Lowest win rate', pr: 'Least picked', br: 'Least banned', games: 'Least played', avgPlace: 'Worst average place', firstRate: 'Fewest 1st places' };
+// Klick öffnet die Champion-Seite: Summoner's Rift mit Lane, Arena im Arena-Modus
+const champTarget = (v, r) => (v.mode === 'arena' || v.mode === 'aram' ? `data-mode="${v.mode}"` : `data-pos="${r.pos}"`);
+// ARAM: wie Summoner's Rift, aber ohne Bann-Spalte (in ARAM wird nicht gebannt)
+const ARAM_SORTS = SORTS.filter((x) => x.key !== 'br');
 function renderPodium(v, rows, sortKey, dir = 1) {
   if (v.metaState !== 'ok' || rows.length < 3) return paint($('podium'), '');
+  const arena = v.mode === 'arena';
   const key = `${v.role}|${sortKey}|${dir}|${rows.slice(0, 3).map((r) => r.champ.id).join(',')}`;
   const top = rows.slice(0, 3);
-  paint($('podium'), `<div class="pod-cap">${esc((dir > 0 ? SORT_WORD : SORT_WORD_LOW)[sortKey] || 'Top')}${v.all ? '' : ` in ${esc(v.positionName)}`} right now</div>
-    <div class="pod-row" data-k="${esc(key)}">${top.map((r, i) => `<button class="pod ${GRADE_CLASS[r.gradeLabel] || ''} press" data-champ="${r.champ.id}" data-pos="${r.pos}" style="--i:${i}">
+  paint($('podium'), `<div class="pod-cap">${esc((dir > 0 ? SORT_WORD : SORT_WORD_LOW)[sortKey] || 'Top')}${arena ? ' in Arena' : v.mode === 'aram' ? ' in ARAM' : v.all ? '' : ` in ${esc(v.positionName)}`} right now</div>
+    <div class="pod-row" data-k="${esc(key)}">${top.map((r, i) => `<button class="pod ${GRADE_CLASS[r.gradeLabel] || ''} press" data-champ="${r.champ.id}" ${champTarget(v, r)} style="--i:${i}">
       <img src="${esc(loadingArt(r.champ) || r.champ.icon)}" alt="" loading="lazy">
       <span class="pod-place">${i + 1}</span>
-      <span class="pod-info"><b>${esc(r.champ.name)}</b><small>${esc(r.posName)}</small>
+      <span class="pod-info"><b>${esc(r.champ.name)}</b><small>${arena ? `Avg. place ${num(r.avgPlace, 2)}` : v.mode === 'aram' ? `${int(r.games)} games` : esc(r.posName)}</small>
         <span class="pod-stats"><span class="grade ${GRADE_CLASS[r.gradeLabel] || ''}">${esc(r.gradeLabel || '–')}</span><span>${num(r.wr)}% win rate</span></span></span>
     </button>`).join('')}</div>`);
 }
 
+// Gewinner/Verlierer: größte Siegquote-Änderung zum Vorpatch (nur Summoner's Rift)
+function renderMovers(v) {
+  const m = v.mode !== 'arena' && v.metaState === 'ok' ? v.movers : null;
+  if (!m) return paint($('movers'), '');
+  const col = (title, list) => `<div class="mv-col"><h3>${title}</h3>${list.length ? list.map((r) => `<button class="mv press" data-champ="${r.champ.id}" ${champTarget(v, r)}><img src="${esc(r.champ.icon)}" alt="" loading="lazy"><span><b>${esc(r.champ.name)}</b>${v.mode === 'aram' ? '' : `<small>${esc(r.posName)}</small>`}</span><span class="r ${tone(r.trend)}" title="Win rate change since the previous patch">${signed(r.trend)}</span></button>`).join('') : '<div class="muted">–</div>'}</div>`;
+  paint($('movers'), col('Winners this patch', m.up) + col('Losers this patch', m.down));
+}
+
 function renderTierList(v) {
+  const arena = v.mode === 'arena';
+  renderMovers(v);
+  $('meta-table').classList.toggle('arena', arena);
+  $('meta-table').classList.toggle('aram', v.mode === 'aram');
   if (v.metaState === 'loading') { paint($('podium'), ''); return paint($('meta-table'), '<div class="skeleton"></div><div class="skeleton"></div>'); }
-  if (v.metaState !== 'ok' || !v.rows.length) { paint($('podium'), ''); return paint($('meta-table'), '<div class="empty-state"><strong>No statistics for this role yet</strong>Pick another role or rank at the top, or press the refresh button.</div>'); }
-  const sort = SORTS.find((x) => x.key === ui.sort.key) || SORTS[0];
+  if (v.metaState !== 'ok' || !v.rows.length) {
+    paint($('podium'), '');
+    return paint($('meta-table'), arena || v.mode === 'aram'
+      ? `<div class="empty-state"><strong>No ${arena ? 'Arena' : 'ARAM'} statistics right now</strong>Rift Coach tries again in a few minutes.</div>`
+      : '<div class="empty-state"><strong>No statistics for this role yet</strong>Pick another role or rank at the top, or press the refresh button.</div>');
+  }
+  const aram = v.mode === 'aram';
+  const sorts = arena ? ARENA_SORTS : aram ? ARAM_SORTS : SORTS;
+  const sort = sorts.find((x) => x.key === ui.sort.key) || sorts[0];
   const dir = ui.sort.dir === -1 ? -1 : 1;
-  const rows = [...v.rows].sort((a, b) => sort.best(a, b) * dir || (b.strength - a.strength));
+  const rows = [...v.rows].sort((a, b) => sort.best(a, b) * dir || (arena || aram ? (a.rank ?? 1e9) - (b.rank ?? 1e9) : b.strength - a.strength));
   renderPodium(v, rows, sort.key, dir);
   const wrs = v.rows.map((r) => r.wr);
   const max = Math.max(...wrs);
-  const min = Math.min(...wrs, v.avgWr) - 0.5;
+  const min = Math.min(...wrs, v.avgWr ?? Infinity) - 0.5;
+  if (arena) return renderArenaTierRows(v, rows, sort, dir, min, max);
+  if (aram) return renderAramTierRows(v, rows, sort, dir, min, max);
   const th = (key, label, cls = 'r') => {
     const on = sort.key === key;
     const title = on ? (dir > 0 ? 'Best first · click for the reverse order' : 'Lowest first · click for best first') : 'Sort, best first';
@@ -380,10 +414,46 @@ function renderTierList(v) {
     </div>`).join(''));
 }
 
+function sortHead(sort, dir) {
+  return (key, label, cls = 'r') => {
+    const on = sort.key === key;
+    const title = on ? (dir > 0 ? 'Best first · click for the reverse order' : 'Lowest first · click for best first') : 'Sort, best first';
+    return `<button class="${cls} th ${on ? 'on' : ''}" data-sort="${key}" title="${title}">${label}${on ? `<i>${dir > 0 ? '▼' : '▲'}</i>` : ''}</button>`;
+  };
+}
+
+// Arena-Tierliste: op.gg-Werte, ohne Lane und Trend
+function renderArenaTierRows(v, rows, sort, dir, min, max) {
+  const th = sortHead(sort, dir);
+  const head = `<div class="meta-row head"><span></span><span></span><span>Champion</span>${th('grade', 'Tier', 'c')}${th('wr', 'Win rate')}${th('avgPlace', 'Avg. place')}${th('firstRate', '1st')}${th('pr', 'Pick')}${th('br', 'Ban')}${th('games', 'Games')}</div>`;
+  paint($('meta-table'), head + rows.map((r, i) => `<div class="meta-row ${GRADE_CLASS[r.gradeLabel] || ''}" data-champ="${r.champ.id}" data-mode="arena">
+      <span class="idx">${i + 1}</span>${portrait(r.champ, 28)}<span class="nm">${esc(r.champ.name)}${r.inPool ? '<span class="pool-star" title="In your champion pool">★</span>' : ''}</span>
+      <span class="c" title="${r.rank ? `Rank ${r.rank}` : ''}"><span class="grade ${GRADE_CLASS[r.gradeLabel] || ''}">${esc(r.gradeLabel || '–')}</span></span>
+      <span class="wrbar"><span class="track"><i data-w="${(((r.wr - min) / (max - min || 1)) * 100).toFixed(1)}"></i></span><b>${num(r.wr)}%</b></span>
+      <span class="r">${r.avgPlace == null ? '–' : num(r.avgPlace, 2)}</span><span class="r muted">${r.firstRate == null ? '–' : `${num(r.firstRate)}%`}</span>
+      <span class="r muted">${r.pr == null ? '–' : `${num(r.pr)}%`}</span><span class="r muted">${r.br == null ? '–' : `${num(r.br)}%`}</span>
+      <span class="r muted">${int(r.games)}</span>
+    </div>`).join(''));
+}
+
+// ARAM-Tierliste: lolalytics-Werte ohne Lane und ohne Bann
+function renderAramTierRows(v, rows, sort, dir, min, max) {
+  const th = sortHead(sort, dir);
+  const head = `<div class="meta-row head"><span></span><span></span><span>Champion</span>${th('grade', 'Tier', 'c')}${th('wr', 'Win rate')}${th('pr', 'Pick')}${th('games', 'Games')}<span class="r">Trend</span></div>`;
+  paint($('meta-table'), head + rows.map((r, i) => `<div class="meta-row ${GRADE_CLASS[r.gradeLabel] || ''}" data-champ="${r.champ.id}" data-mode="aram">
+      <span class="idx">${i + 1}</span>${portrait(r.champ, 28)}<span class="nm">${esc(r.champ.name)}${r.inPool ? '<span class="pool-star" title="In your champion pool">★</span>' : ''}</span>
+      <span class="c" title="Rank ${int(r.rank)}"><span class="grade ${GRADE_CLASS[r.gradeLabel] || ''}">${esc(r.gradeLabel || '–')}</span></span>
+      <span class="wrbar"><span class="track"><i data-w="${(((r.wr - min) / (max - min || 1)) * 100).toFixed(1)}"></i></span><b>${num(r.wr)}%</b></span>
+      <span class="r muted">${num(r.pr)}%</span>
+      <span class="r muted">${int(r.games)}</span>
+      <span class="r ${tone(r.trend)}" title="Win rate change since the previous patch">${r.trend == null ? '–' : signed(r.trend)}</span>
+    </div>`).join(''));
+}
+
 $('meta-table').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sort]');
   if (!b) return;
-  const def = SORTS.find((x) => x.key === b.dataset.sort);
+  const def = [...SORTS, ...ARENA_SORTS, ...ARAM_SORTS].find((x) => x.key === b.dataset.sort);
   // neue Spalte: immer zuerst die Besten (höchste Winrate, Pickrate …); nochmal klicken dreht um
   ui.sort = ui.sort.key === def.key ? { key: def.key, dir: ui.sort.dir === -1 ? 1 : -1 } : { key: def.key, dir: 1 };
   try { localStorage.setItem('tierSort2', JSON.stringify(ui.sort)); } catch {}
@@ -465,12 +535,41 @@ api.onIdle((v) => {
   if (tiers.length && v.tier) renderTierMenu(v.tier);
   renderData();
   renderRoles(v.role, v.position);
-  $('meta-title').textContent = v.all ? 'Tier list' : `${v.positionName} tier list`;
-  $('meta-sub').innerHTML = v.metaState === 'ok'
-    ? metaList([`Patch ${v.data.patch}`, v.data.tier, `${v.rows.length} champions${v.all ? ', each on its main role' : ''}`, `average win rate ${num(v.avgWr)}%`])
-    : '';
+  const arena = v.mode === 'arena';
+  const aram = v.mode === 'aram';
+  if (!arena && !aram) ui.riftRole = v.role; // dorthin führt der Umschalter zurück
+  renderTlMode(v.mode || 'rift');
+  $('idle-hint').textContent = arena ? 'Lock in a champion in Arena and its Arena page opens here.'
+    : aram ? 'In ARAM champ select, your champion\x27s ARAM page and your bench open here.'
+    : 'Picks, bans, runes and your game plan open here when champ select starts.';
+  $('meta-title').textContent = arena ? 'Arena tier list' : aram ? 'ARAM tier list' : v.all ? 'Tier list' : `${v.positionName} tier list`;
+  $('meta-sub').innerHTML = v.metaState !== 'ok' ? ''
+    : arena ? metaList([v.patch ? `Patch ${v.patch}` : null, 'All regions and ranks', `${v.rows.length} champions`])
+    : aram ? metaList([`Patch ${v.data.patch}`, v.data.tier, `${v.rows.length} champions`, v.avgWr != null ? `average win rate ${num(v.avgWr)}%` : null])
+    : metaList([`Patch ${v.data.patch}`, v.data.tier, `${v.rows.length} champions${v.all ? ', each on its main role' : ''}`, `average win rate ${num(v.avgWr)}%`]);
   renderTierList(v);
   renderLastGame(v.lastGame);
+});
+
+// Umschalter Summoner's Rift | ARAM | Arena über der Tierliste (gleich wie die Einträge links)
+function renderTlMode(mode) {
+  const seg = $('tl-mode');
+  let changed = false;
+  for (const b of seg.querySelectorAll('button')) {
+    const on = b.dataset.tl === (mode === 'arena' || mode === 'aram' ? mode : 'rift');
+    if (b.classList.contains('active') !== on) changed = true;
+    b.classList.toggle('active', on);
+  }
+  if (changed || !seg.style.getPropertyValue('--w')) syncThumb(seg);
+}
+$('tl-mode').addEventListener('click', (e) => {
+  const m = e.target.closest('button')?.dataset.tl;
+  if (!m) return;
+  const role = m === 'arena' || m === 'aram' ? m : ui.riftRole || 'all';
+  renderTlMode(m);
+  renderRoles(role, null);
+  ui.counts.clear();
+  api.setRole(role);
 });
 
 // ---------- Champ Select: Draft ----------
@@ -821,9 +920,28 @@ function planBuildHtml(v) {
 
 // ---------- Arena: kompakte Build-Karte (Augments, Prismatic-Items, Kern-Build, Skills, Partner) ----------
 const ARENA_TIERS = [['silver', 'Silver'], ['gold', 'Gold'], ['prismatic', 'Prismatic']];
+// Fähigkeiten: Priorität mit Icons und Raster Level 1–18 (Champion-Seite für Summoner's Rift und Arena)
+// sk: { priority: [Fähigkeit], priorityWr, priorityN, order: ['Q', …], orderWr, orderN, spells: [Q, W, E, R] }
+function skillGridHtml(sk) {
+  const levels = sk.order.slice(0, 18);
+  const prioStats = sk.priorityWr != null ? `<span class="muted small" style="margin-left:auto">Priority · ${num(sk.priorityWr)}% · ${int(sk.priorityN)} games</span>` : '';
+  return `<div class="prio">${sk.priority.map((p, i) => `${i ? '<span class="gt">›</span>' : ''}${p.icon ? `<img src="${esc(p.icon)}" title="${esc(p.key)}: ${esc(p.name)}" alt="">` : `<b>${esc(p.key)}</b>`}`).join('')}
+      ${prioStats}</div>
+    <div class="skill-grid"><span></span>${Array.from({ length: 18 }, (_, i) => `<span class="lv">${i + 1}</span>`).join('')}
+      ${sk.spells.map((sp) => `<span class="k">${sp.icon ? `<img src="${esc(sp.icon)}" title="${esc(sp.key)}: ${esc(sp.name)}" alt="">` : `<b>${sp.key}</b>`}</span>${Array.from({ length: 18 }, (_, i) => `<span class="c ${levels[i] === sp.key ? 'on' : ''}" style="--i:${i}">${levels[i] === sp.key ? sp.key : ''}</span>`).join('')}`).join('')}</div>
+    ${sk.orderWr != null ? `<div class="muted small" style="margin-top:8px">Most common order: ${num(sk.orderWr)}% win rate in ${int(sk.orderN)} games</div>` : ''}`;
+}
+
+// Arena-Fähigkeiten im selben Format wie auf der Summoner's-Rift-Seite (Icons aus Data Dragon, falls geladen)
+function arenaSkills(a) {
+  const spell = (k) => a.abilities?.find((s) => s.key === k) || { key: k, name: k, icon: null };
+  for (const s of a.abilities || []) if (s.icon && s.tip) addTip(s.icon, { kind: `Ability · ${s.key}`, name: s.name, ...s.tip });
+  return { ...a.skills, priority: a.skills.priority.map(spell), spells: ['Q', 'W', 'E', 'R'].map(spell) };
+}
+
 function arenaHtml(a) {
   if (!a) return '<div class="empty-state"><strong>No champion yet</strong>Hover or pick a champion to see its Arena build.</div>';
-  const head = `<div class="panel-head"><h2>Arena build</h2><span class="dt-badge">op.gg · all regions</span></div>`;
+  const head = `<div class="panel-head"><h2>Arena build</h2><span class="dt-badge">All regions</span></div>`;
   if (a.state === 'loading') return `${head}<div class="skeleton"></div><div class="skeleton"></div>`;
   if (a.state !== 'ok') return `${head}<p class="muted small">No Arena data for ${esc(a.champ?.name || 'this champion')} right now.</p>`;
   const s = a.summary;
@@ -835,7 +953,7 @@ function arenaHtml(a) {
   const tiers = ARENA_TIERS.map(([k, label]) => `<div class="ar-tier ${k}"><div class="ar-h">${label}</div>${a.augments[k].length ? a.augments[k].map((x) => row(x, 'aug')).join('') : '<div class="muted small">Not enough games</div>'}</div>`).join('');
   const item = (x) => { if (x.icon) addTip(x.icon, { kind: 'Item', name: x.name, ...(x.tip || {}) }); return `<img class="item" src="${esc(x.icon || '')}" alt="${esc(x.name)}">`; };
   const core = a.core ? `<div class="pb-items">${a.core.items.map((x, i) => `${i ? '<span class="arrow">›</span>' : ''}${item(x)}`).join('')}${a.boots ? `<span class="arrow">+</span>${item(a.boots)}` : ''}</div><div class="muted small">${pct(a.core.winRate)} win rate · ${int(a.core.games)} games</div>` : '<div class="muted small">No core build yet.</div>';
-  const skills = a.skills.priority.length ? `<div class="ar-skills"><b>${a.skills.priority.join(' › ')}</b><span class="ar-order">${a.skills.order.map((k, i) => `<i class="${k === 'R' ? 'r' : ''}" title="Level ${i + 1}">${esc(k)}</i>`).join('')}</span></div>` : '';
+  const skills = a.skills.priority.length ? skillGridHtml(arenaSkills(a)) : '';
   const partnerList = [...a.partners, ...a.synergies.filter((x) => !a.partners.some((p) => p.champ.id === x.champ.id))].slice(0, 4);
   const partners = partnerList.length ? partnerList.map((p) => `<span class="ar-partner ${p.teammate ? 'mate' : ''}" title="${esc(p.champ.name)}: ${pct(p.winRate)} win rate in ${int(p.games)} games${p.teammate ? ' (your teammate)' : ''}"><img src="${esc(p.champ.icon)}" alt="">${pct(p.winRate)}</span>`).join('') : '<span class="muted small">No partner data.</span>';
   return `${head}
@@ -845,14 +963,16 @@ function arenaHtml(a) {
       <div class="stat"><div class="k">Win rate</div><div class="v">${pct(s.winRate)}</div></div>
       <div class="stat"><div class="k">Games</div><div class="v">${int(s.games)}</div></div>
     </div>
-    ${skills ? `<div class="ar-sec">Skills</div>${skills}` : ''}
+    ${skills ? `<div class="ar-sec">Abilities</div>${skills}` : ''}
     <div class="ar-sec">Best augments <span class="muted small">win rate · games</span></div>
     <div class="ar-tiers">${tiers}</div>
-    <div class="ar-sec">Prismatic items</div>
-    <div class="ar-tier">${a.prismatic.length ? a.prismatic.map((x) => row(x, 'item')).join('') : '<div class="muted small">Not enough games</div>'}</div>
-    <div class="ar-sec">Core build</div>${core}
-    <div class="ar-sec">Good partners</div><div class="ar-partners">${partners}</div>
-    <p class="footnote">Sorted by win rate, only with at least ${int(a.minGames)} games. Data from op.gg (all regions), names from CommunityDragon.</p>`;
+    <div class="ar-bottom">
+      <div><div class="ar-sec">Prismatic items</div>
+        <div class="ar-tier">${a.prismatic.length ? a.prismatic.map((x) => row(x, 'item')).join('') : '<div class="muted small">Not enough games</div>'}</div></div>
+      <div><div class="ar-sec">Core build</div>${core}</div>
+      <div><div class="ar-sec">Good partners</div><div class="ar-partners">${partners}</div></div>
+    </div>
+    <p class="footnote">Sorted by win rate, only with at least ${int(a.minGames)} games. All regions.</p>`;
 }
 
 // Jungle: Gank-Bewertung pro Lane (ganks.js) – Urteil, Icons der wichtigen Fähigkeiten, ein Satz mit dem Warum
@@ -869,20 +989,6 @@ function ganksHtml(g) {
   return `<div class="block ganks"><h3>Ganks</h3>${rows}</div>`;
 }
 
-// Lane-Tipps für genau dieses Matchup: wann traden, wann sicher spielen (lanetips.js). Reihenfolge nach früher Lage.
-function laneHtml(lane, opp) {
-  if (!lane || !opp) return '';
-  const head = `<h3>Your lane vs ${esc(opp.name)}</h3>`;
-  if (lane.state === 'loading') return `<div class="block lane-tips">${head}<div class="skeleton"></div></div>`;
-  if (lane.state !== 'ok' || (!lane.trade.length && !lane.safe.length)) return '';
-  const title = { trade: 'Trade when …', safe: 'Play safe when …' };
-  const col = (k) => (lane[k].length ? `<div class="lane-col ${k}"><div class="lane-h">${title[k]}</div>${lane[k].map((l) => {
-    for (const i of l.icons) if (i.icon && i.tip) addTip(i.icon, { kind: `Ability · ${i.key}`, name: i.name, ...i.tip });
-    return `<div class="lane-line"><span class="lane-ic">${l.icons.map((i) => `<img src="${esc(i.icon)}" alt="${esc(i.key)}">`).join('')}</span><span>${esc(l.text)}</span></div>`;
-  }).join('')}</div>` : '');
-  return `<div class="block lane-tips">${head}<div class="lane-cols">${lane.order.map(col).join('')}</div></div>`;
-}
-
 function renderPlan(v) {
   const el = $('plan');
   const plan = v.plan || { analysis: { state: 'none' }, laneOverview: [] };
@@ -893,8 +999,8 @@ function renderPlan(v) {
   if (a.state === 'none') return paint(el, `<div class="empty-state"><strong>No champion yet</strong>Hover or pick a champion to build your game plan.</div>`);
   const pb = planBuildHtml(v);
   if (a.state === 'no-opponent') return paint(el, `${pb}${ganksHtml(a.ganks)}<div class="empty-state"><strong>Lane opponent unknown</strong>The game plan for ${esc(a.me.name)} appears once your opponent in ${esc(v.positionName || 'your lane')} is known. You can also set it yourself: hover an enemy and click "vs me?".</div>${lanes}`);
-  if (a.state === 'loading') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}${ganksHtml(a.ganks)}<div class="skeleton"></div><div class="skeleton"></div>${lanes}`);
-  if (a.state === 'no-data') return paint(el, `${pb}${laneHtml(a.lane, a.opp)}${ganksHtml(a.ganks)}<div class="empty-state"><strong>Not enough games</strong>${esc(a.me.name)} vs ${esc(a.opp.name)} was only played ${int(a.games)} times in ${esc(v.data.tier)} this patch. That is not enough for a reliable game plan.</div>${lanes}`);
+  if (a.state === 'loading') return paint(el, `${pb}${ganksHtml(a.ganks)}<div class="skeleton"></div><div class="skeleton"></div>${lanes}`);
+  if (a.state === 'no-data') return paint(el, `${pb}${ganksHtml(a.ganks)}<div class="empty-state"><strong>Not enough games</strong>${esc(a.me.name)} vs ${esc(a.opp.name)} was only played ${int(a.games)} times in ${esc(v.data.tier)} this patch. That is not enough for a reliable game plan.</div>${lanes}`);
 
   const o = a.overall;
   const objectives = [a.objectives.firstBlood, a.objectives.firstTower].filter(Boolean)
@@ -903,7 +1009,7 @@ function renderPlan(v) {
 
   paint(el, `<div class="plan">
     ${pb}
-    ${laneHtml(a.lane, a.opp)}${ganksHtml(a.ganks)}
+    ${ganksHtml(a.ganks)}
     <div class="vs-hero">
       <div class="side">${portrait(a.me, 72)}<span>${esc(a.me.name)}</span></div>
       <div class="vs-mid">
@@ -989,7 +1095,7 @@ function renderPlayers(v) {
 // ---------- Tabs ----------
 
 function currentTab(v) {
-  const auto = v.mode === 'arena' ? 'players' : v.inGame ? (v.playersFirst ? 'players' : 'plan') : v.myAction === 'ban' ? 'bans' : v.myAction === 'pick' ? 'picks' : v.myLocked || v.phase === 'FINALIZATION' ? 'plan' : 'picks';
+  const auto = v.inGame ? (v.playersFirst ? 'players' : 'plan') : v.myAction === 'ban' ? 'bans' : v.myAction === 'pick' ? 'picks' : v.myLocked || v.phase === 'FINALIZATION' ? 'plan' : 'picks';
   const key = `${v.inGame}|${v.playersFirst}|${v.myAction}|${v.myLocked}|${v.phase === 'FINALIZATION'}`;
   if (key !== ui.autoKey) { ui.autoKey = key; ui.tab = 'auto'; }
   return ui.tab === 'auto' ? auto : ui.tab;
@@ -1073,10 +1179,10 @@ function proGames(r) {
 
 function renderRunes(r, data, el = $('rune-panel')) {
   const source = r?.source || 'stats';
-  const sourceSeg = `<nav class="seg sources" id="sources"><span class="thumb"></span>${SOURCES.map((s) => `<button class="press ${s.id === source ? 'active' : ''}" data-src="${s.id}">${s.label}</button>`).join('')}</nav>`;
+  const sourceSeg = r?.aram ? '' : `<nav class="seg sources" id="sources"><span class="thumb"></span>${SOURCES.map((s) => `<button class="press ${s.id === source ? 'active' : ''}" data-src="${s.id}">${s.label}</button>`).join('')}</nav>`;
   const head = (r) => `<div class="rune-head">${portrait(r.champ, 44)}<div class="who"><div class="n">${esc(r.champ.name)}</div>
       <div class="muted small">${esc(r.positionName || '')}${r.totalGames ? ` · ${int(r.totalGames)} games` : ''}</div></div></div>`;
-  const srcText = { stats: `${data.tier} · Patch ${data.patch} · lolalytics`, otp: `One-Tricks · Patch ${data.patch} · lolalytics`, pro: 'Pro players in solo queue · pros.lol' }[source];
+  const srcText = { stats: `${r?.aram ? 'ARAM · ' : ''}${data.tier} · Patch ${data.patch} · lolalytics`, otp: `One-Tricks · Patch ${data.patch} · lolalytics`, pro: 'Pro players in solo queue · pros.lol' }[source];
 
   let body;
   if (!r || r.state === 'none') body = '<div class="empty-state"><strong>No champion yet</strong>Select a champion to see runes and build here.</div>';
@@ -1087,7 +1193,7 @@ function renderRunes(r, data, el = $('rune-panel')) {
       : `Not enough games for ${esc(r.champ.name)} in ${esc(r.positionName || 'this role')} this patch (${source === 'otp' ? 'One-Tricks' : esc(data.tier)}) for a reliable recommendation.`;
     body = `${head(r)}<div class="rune-note warn">${why}</div>`;
   } else {
-    const idx = Math.min(ui.variant[`${source}-${r.champ.id}`] ?? 0, r.variants.length - 1);
+    const idx = Math.min(ui.variant[`${r.aram ? 'aram' : source}-${r.champ.id}`] ?? 0, r.variants.length - 1); // ARAM merkt sich die Wahl getrennt
     const v = r.variants[idx];
     const notes = [];
     if (r.laneNote) notes.push(`<div class="rune-note warn">${esc(r.laneNote)}</div>`);
@@ -1114,8 +1220,9 @@ function renderRunes(r, data, el = $('rune-panel')) {
 
     const spellSets = r.spells || [];
     const spellHtml = spellSets.length ? `<div class="spell-row"><span class="lbl">Spells</span>${spellSets.map((x, i) => `<span class="spell-set ${i === 0 ? 'top' : ''}" title="${esc(x.spells.map((sp) => sp.name).join(' + '))}">${x.spells.map((sp, j) => `<img class="spell" style="--i:${i * 2 + j}" src="${esc(sp.icon)}" alt="${esc(sp.name)}">`).join('')}<small>${x.wr != null ? `${num(x.wr)}% · ${int(x.n)}` : `${x.n} games`}</small></span>`).join('')}</div>` : '';
-    const canSpells = el.id === 'rune-panel' && !ui.select?.inGame && spellSets.length;
-    const importHtml = v.page ? `<div class="import-row"><button class="import-btn press" data-import="${idx}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.2h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Import runes${canSpells ? ' & spells' : ''}</span></button><span class="import-msg" id="${el.id}-msg"></span></div>` : '';
+    // Zauber nur in der Champ Select: normal im Runen-Panel, in ARAM auf der Champion-Seite (solange die Bank zu sehen ist)
+    const canSpells = ((el.id === 'rune-panel' && !ui.select?.inGame) || (r.aram && ui.champ?.bench)) && spellSets.length;
+    const importHtml = v.page ? `<div class="import-row"><button class="import-btn press" data-import="${idx}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.2h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Import runes${canSpells ? ' & spells' : ''}</span></button>${source !== 'pro' && v.build?.core?.items?.length ? `<button class="import-btn press" data-import-items="${idx}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.2h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Import items</span></button>` : ''}<span class="import-msg" id="${el.id}-msg"></span></div>` : '';
     body = `${head(r)}
       ${importHtml}
       <nav class="seg variants" id="variants"><span class="thumb"></span>${r.variants.map((x, i) => `<button class="press ${i === idx ? 'active' : ''}" data-v="${i}" title="${esc(x.label)}">${esc(x.label)}</button>`).join('')}</nav>
@@ -1158,11 +1265,26 @@ document.addEventListener('click', (e) => {
     api.setRuneSource(id);
     return;
   }
+  const impItems = e.target.closest('button[data-import-items]');
+  if (impItems && view.runes?.variants) {
+    const r = view.runes;
+    const variant = r.variants[Number(impItems.dataset.importItems)] || r.variants[0];
+    const msg = $(`${host.id}-msg`);
+    if (impItems.classList.contains('busy')) return; // kein Doppel-Import
+    impItems.classList.add('busy');
+    api.importItems({ champId: r.champ.id, champName: r.champ.name, posName: r.positionName || null, build: variant.build, map: r.aram ? 'aram' : 'sr' }).then((res) => {
+      impItems.classList.remove('busy');
+      impItems.classList.toggle('done', res.ok);
+      if (msg) { msg.textContent = res.message; msg.className = `import-msg show ${res.ok ? 'ok' : 'err'}`; }
+      setTimeout(() => { impItems.classList.remove('done'); msg?.classList.remove('show'); }, 3500);
+    });
+    return;
+  }
   const imp = e.target.closest('button[data-import]');
   if (imp && view.runes?.variants) {
     const r = view.runes;
     const variant = r.variants[Number(imp.dataset.import)] || r.variants[0];
-    const withSpells = key === 'select' && !view.inGame && r.spells?.length;
+    const withSpells = ((key === 'select' && !view.inGame) || (r.aram && view.bench)) && r.spells?.length;
     const msg = $(`${host.id}-msg`);
     imp.classList.add('busy');
     api.importRunes({ champName: r.champ.name, page: variant.page, spells: withSpells ? r.spells[0].ids : null }).then((res) => {
@@ -1175,7 +1297,7 @@ document.addEventListener('click', (e) => {
   }
   const b = e.target.closest('button[data-v]');
   if (!b || !view.runes?.champ) return;
-  ui.variant[`${view.runes.source || 'stats'}-${view.runes.champ.id}`] = Number(b.dataset.v);
+  ui.variant[`${view.runes.aram ? 'aram' : view.runes.source || 'stats'}-${view.runes.champ.id}`] = Number(b.dataset.v);
   renderRunes(view.runes, view.data, host);
   if (key === 'select' && ui.select) renderPlan(ui.select); // Build-Zeile im Spielplan folgt der Variante
 });
@@ -1202,7 +1324,9 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-champ]');
   if (!el || el.closest('.results')) return;
   e.stopPropagation();
-  openChampion(el.dataset.champ, el.dataset.pos || null);
+  // Porträt in einer Zeile: Lane und Modus stehen an der Zeile (gleicher Champion), nicht am Bild
+  const row = el.parentElement?.closest(`[data-champ="${el.dataset.champ}"]`);
+  openChampion(el.dataset.champ, el.dataset.pos || row?.dataset.pos || null, el.dataset.mode || row?.dataset.mode);
 }, true);
 
 // ---------- Deeper Item Thinking (Champion-Seite) ----------
@@ -1224,10 +1348,10 @@ function renderDeep(d) {
   deepView = d;
   const el = $('cp-deep');
   const head = '<div class="panel-head"><h2>Deeper Item Thinking</h2><span class="dt-badge" title="Damage calculated from game data in fight scenarios, not from win rates">calculated</span></div>';
-  if (!d) return paint(el, '');
-  if (d.state === 'unsupported') {
-    return paint(el, `${head}<p class="muted small">Item maths in fight scenarios is available for ${esc(d.supportedChampions.join(', '))} so far. More champions follow.</p>`);
-  }
+  // Nur für modellierte Champions: sonst fällt das ganze Widget weg (kein "kommt später"-Hinweis)
+  const off = !d || d.state === 'unsupported';
+  el.closest('.widget')?.classList.toggle('hidden', off);
+  if (off) return paint(el, '');
   if (d.state === 'no-options') return paint(el, `${head}<p class="muted small">No item choice with enough games in this lane to compare.</p>`);
   if (d.state === 'error') return paint(el, `${head}<p class="muted small">Could not calculate this comparison. (${esc(d.message || '')})</p>`);
   const slot = d.slots?.find((s) => s.index === d.selection?.slot);
@@ -1296,7 +1420,7 @@ $('cp-back').addEventListener('click', closeChampion);
 $('cp-mode').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
   if (!b || !ui.champId) return;
-  ui.champMode = b.dataset.mode === 'arena' ? 'arena' : 'rift';
+  ui.champMode = ['arena', 'aram'].includes(b.dataset.mode) ? b.dataset.mode : 'rift';
   api.openChampion(ui.champId, null, ui.champMode);
 });
 
@@ -1502,12 +1626,18 @@ function renderChampPage(v) {
   const c = v.champ;
   // Modus: Summoner's Rift oder Arena (eigene Karte über die ganze Breite)
   const arenaMode = v.mode === 'arena';
+  const aramMode = v.mode === 'aram';
   $('view-champ').classList.toggle('arena', arenaMode);
+  $('view-champ').classList.toggle('aram', aramMode);
   const modeSeg = $('cp-mode');
-  for (const b of modeSeg.querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === (arenaMode ? 'arena' : 'rift'));
+  for (const b of modeSeg.querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === (v.mode || 'rift'));
+  renderBench(aramMode ? v.bench : null);
   requestAnimationFrame(() => syncThumb(modeSeg, false));
   if (arenaMode) {
-    paint($('cp-hero'), `<div class="cp-id"><img src="${esc(c.icon)}" alt=""><div><div class="cp-name">${esc(c.name)}</div><div class="cp-title">Arena</div></div></div>`);
+    const as = v.arena?.state === 'ok' ? v.arena.summary : null;
+    // Tier rechts im Kopf, wie in der Arena-Tierliste
+    const tier = as?.grade ? `<div class="cp-tier"><span class="k">Arena tier</span><span class="grade ${GRADE_CLASS[as.grade] || ''}">${esc(as.grade)}</span>${as.rank ? `<span class="muted small">Rank ${int(as.rank)}</span>` : ''}</div>` : '';
+    paint($('cp-hero'), `<div class="cp-id"><img src="${esc(c.icon)}" alt=""><div><div class="cp-name">${esc(c.name)}</div><div class="cp-title">Arena</div></div></div>${tier}`);
     paint($('cp-arena'), arenaHtml(v.arena));
     return;
   }
@@ -1515,6 +1645,7 @@ function renderChampPage(v) {
   const lanesSeg = $('cp-lanes');
   const lanesHtml = `<span class="thumb"></span>${(v.lanes || []).map((l) => `<button class="press ${l.pos === v.pos ? 'active' : ''}" data-pos="${l.pos}" title="${num(l.share)}% of games">${esc(l.posName)}<span class="muted small"> ${num(l.share, 0)}%</span></button>`).join('')}`;
   if (paint(lanesSeg, lanesHtml)) requestAnimationFrame(() => syncThumb(lanesSeg, false));
+  lanesSeg.classList.toggle('hidden', !(v.lanes || []).length); // ARAM: keine Lanes
 
   const s = v.stats;
   paint($('cp-hero'), `
@@ -1526,9 +1657,9 @@ function renderChampPage(v) {
     ${v.state === 'ok' ? `<div class="cp-stats">
       <div class="stat main"><div class="k">Win rate</div><div class="v ${s.wr >= (s.avgWr ?? 50) ? 'pos' : 'neg'}"><span data-count="${s.wr}" data-ckey="cp-wr-${c.id}-${v.pos}">${num(s.wr)}</span>%</div></div>
       <div class="stat"><div class="k">Pick rate</div><div class="v"><span data-count="${s.pr}" data-ckey="cp-pr-${c.id}-${v.pos}">${num(s.pr)}</span>%</div></div>
-      <div class="stat"><div class="k">Ban rate</div><div class="v"><span data-count="${s.br}" data-ckey="cp-br-${c.id}-${v.pos}">${num(s.br)}</span>%</div></div>
+      ${aramMode ? '' : `<div class="stat"><div class="k">Ban rate</div><div class="v"><span data-count="${s.br}" data-ckey="cp-br-${c.id}-${v.pos}">${num(s.br)}</span>%</div></div>`}
       <div class="stat"><div class="k">Games</div><div class="v">${int(s.n)}</div></div>
-    </div>` : v.state === 'loading' ? '<div class="skeleton"></div>' : `<div class="rune-note warn">Not enough games for ${esc(c.name)} in ${esc(v.posName || 'this lane')} at the selected rank.</div>`}
+    </div>` : v.state === 'loading' ? '<div class="skeleton"></div>' : `<div class="rune-note warn">Not enough games for ${esc(c.name)} in ${esc(v.posName || 'this lane')}${aramMode ? ' this patch' : ' at the selected rank'}.</div>`}
     ${v.graph ? `<div class="cp-graph">${graphSvg(v.graph, s?.avgWr)}</div>` : ''}`);
 
   // Build-Reihenfolge: jeder Schritt einklappbar, eingeklappt nur die Hauptwahl als Icon
@@ -1576,14 +1707,7 @@ function renderChampPage(v) {
   const sk = v.skills;
   let skills = '<div class="panel-head"><h2>Abilities</h2></div>';
   if (!sk) skills += v.state === 'loading' ? '<div class="skeleton"></div>' : '<div class="muted">No data.</div>';
-  else {
-    skills += `<div class="prio">${sk.priority.map((p, i) => `${i ? '<span class="gt">›</span>' : ''}${p.icon ? `<img src="${esc(p.icon)}" title="${esc(p.key)}: ${esc(p.name)}" alt="">` : `<b>${esc(p.key)}</b>`}`).join('')}
-      <span class="muted small" style="margin-left:auto">Priority · ${num(sk.priorityWr)}% · ${int(sk.priorityN)} games</span></div>`;
-    const levels = sk.order.slice(0, 18);
-    skills += `<div class="skill-grid"><span></span>${levels.map((_, i) => `<span class="lv">${i + 1}</span>`).join('')}${levels.length < 18 ? Array.from({ length: 18 - levels.length }, (_, i) => `<span class="lv">${levels.length + i + 1}</span>`).join('') : ''}
-      ${sk.spells.map((sp) => `<span class="k">${sp.icon ? `<img src="${esc(sp.icon)}" title="${esc(sp.key)}: ${esc(sp.name)}" alt="">` : `<b>${sp.key}</b>`}</span>${Array.from({ length: 18 }, (_, i) => `<span class="c ${levels[i] === sp.key ? 'on' : ''}" style="--i:${i}">${levels[i] === sp.key ? sp.key : ''}</span>`).join('')}`).join('')}</div>
-      <div class="muted small" style="margin-top:8px">Most common order: ${num(sk.orderWr)}% win rate in ${int(sk.orderN)} games</div>`;
-  }
+  else skills += skillGridHtml(sk);
   if (v.spells?.length) skills += `<div class="spells-row">${v.spells.map((sp, i) => `${i ? '<span class="muted">or</span>' : ''}${sp.spells.map((x) => `<img src="${esc(x.icon)}" title="${esc(x.name)}" alt="">`).join('')}<span><b>${num(sp.wr)}%</b> · ${num(sp.pr, 0)}%</span>`).join('')}</div>`;
   paint($('cp-skills'), skills);
 
@@ -1597,24 +1721,43 @@ function renderChampPage(v) {
   if (d?.spells) tips += `<div class="abil">${[d.passive, ...d.spells].map((sp) => `<img src="${esc(sp.icon)}" title="${esc(sp.key ? `${sp.key}: ` : 'Passive: ')}${esc(sp.name)}${sp.desc ? ` – ${esc(sp.desc)}` : ''}" alt="">`).join('')}</div>`;
   if (v.dataTips?.length) tips += v.dataTips.map((t) => `<div class="tip-item adv"><span class="cat">${esc(t.cat)}</span><span>${esc(t.text)}</span></div>`).join('');
   else if (v.state === 'loading') tips += '<div class="skeleton"></div>';
-  else tips += '<div class="muted small">No clear patterns in the data for this champion and rank.</div>';
+  else tips += `<div class="muted small">No clear patterns in the data for this champion${aramMode ? ' in ARAM' : ' and rank'}.</div>`;
   const basics = [...(d?.allyTips || []).map((t) => ['+', '', t]), ...(d?.enemyTips || []).map((t) => ['!', 'enemy', t])];
   if (basics.length) {
     tips += `<div class="basics ${ui.basicsOpen ? 'open' : ''}"><button class="os-head basics-head">Basics by Riot (${basics.length})<svg class="chev" viewBox="0 0 12 12"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="expand"><div>${basics.map(([ic, cls, t]) => `<div class="tip-item"><span class="ic ${cls}">${ic}</span><span>${esc(t)}</span></div>`).join('')}</div></div></div>`;
   }
-  tips += '<p class="footnote">From the statistics of the selected rank and patch. Comparisons are only shown when the difference is statistically significant (95%). Item and spell win rates show correlation, not guaranteed cause: players who are ahead buy differently.</p></div>';
+  tips += `<p class="footnote">From the statistics of ${aramMode ? 'ARAM games (all ranks) this patch' : 'the selected rank and patch'}. Comparisons are only shown when the difference is statistically significant (95%). Item and spell win rates show correlation, not guaranteed cause: players who are ahead buy differently.</p></div>`;
   paint($('cp-tips'), tips);
 
   // Konter
   const ct = v.counters;
   const ctrRow = (x) => `<div class="row">${portrait(x.champ, 28)}<span class="nm">${esc(x.champ.name)}</span><span class="${x.d2 >= 0 ? 'pos' : 'neg'}">${num(x.wr)}%</span><span class="n">${int(x.n)}</span></div>`;
-  paint($('cp-counters'), `<div class="panel-head"><h2>Matchups in ${esc(v.posName)}</h2></div>${ct ? `<div class="ctr">
+  $('cp-counters').closest('.widget')?.classList.toggle('hidden', aramMode); // ARAM: keine Matchup-Daten
+  if (aramMode) paint($('cp-counters'), '');
+  else paint($('cp-counters'), `<div class="panel-head"><h2>Matchups in ${esc(v.posName)}</h2></div>${ct ? `<div class="ctr">
       <div><h3>Strong against</h3>${ct.strong.length ? ct.strong.map(ctrRow).join('') : '<div class="muted small">No clear advantages.</div>'}</div>
       <div><h3>Weak against</h3>${ct.weak.length ? ct.weak.map(ctrRow).join('') : '<div class="muted small">No clear disadvantages.</div>'}</div>
     </div><p class="footnote">Adjusted for the overall strength of both champions (Δ2), at least 300 games. Win rate from ${esc(c.name)}'s side.</p>` : '<div class="skeleton"></div>'}`);
 
   renderRunes(v.runes, v.data, $('cp-runes'));
+}
+
+// ARAM-Champ-Select: eigener Champion und Bank nach ARAM-Winrate. Nur Anzeige, getauscht wird im Client.
+function renderBench(b) {
+  const el = $('cp-bench');
+  if (!b?.rows?.length) return paint(el, '');
+  const mine = b.rows.find((r) => r.mine);
+  const best = b.rows.find((r) => r.best);
+  const hint = !best ? 'No ARAM statistics yet.'
+    : best.mine ? 'Your champion has the best ARAM win rate here.'
+    : `${best.champ.name} wins ${num(best.wr)}% in ARAM${mine?.wr != null ? `, ${signed(Math.round(best.wr * 10) / 10 - Math.round(mine.wr * 10) / 10)} pts vs your ${mine.champ.name}` : ''}.`; // Differenz der angezeigten (gerundeten) Werte
+  paint(el, `<div class="panel-head"><h2>Your bench</h2><span class="muted small">${esc(hint)}</span></div>
+    <div class="bench-row">${b.rows.map((r) => `<button class="bench-c press ${r.mine ? 'mine' : ''} ${r.best ? 'best' : ''}" data-champ="${r.champ.id}" data-mode="aram" title="${esc(r.champ.name)}${r.games ? ` · ${int(r.games)} games` : ''}">
+      <img class="bench-img" src="${esc(r.champ.icon)}" alt="">
+      <span class="bn"><b>${esc(r.champ.name)}</b><small>${r.mine ? 'You' : r.best ? 'Best pick' : 'Bench'}</small></span>
+      <span class="bs">${r.gradeLabel ? `<span class="grade ${GRADE_CLASS[r.gradeLabel] || ''}">${esc(r.gradeLabel)}</span>` : ''}<b>${r.wr == null ? '–' : `${num(r.wr)}%`}</b></span>
+    </button>`).join('')}</div>`);
 }
 
 api.onChamp((v) => {
@@ -1633,26 +1776,44 @@ api.onSelect((v) => {
   if (tiers.length && v.tier) renderTierMenu(v.tier);
   renderData();
   renderRoles(v.role, v.position);
+  ui.champMode = 'rift'; // Champion-Seite öffnet im selben Modus
   renderDraft(v);
   renderPhase(v);
   renderPicks(v);
   renderBans(v);
   renderPlan(v);
   renderPlayers(v);
-  ui.champMode = v.mode === 'arena' ? 'arena' : 'rift'; // Champion-Seite öffnet im selben Modus
-  if (v.mode === 'arena') renderArenaSelect(v);
   applyTab(currentTab(v));
-  if (v.mode !== 'arena') renderRunes(v.runes, v.data);
+  renderRunes(v.runes, v.data);
 });
 
-// Arena: Picks, Bans und Spielplan sind für Summoner's Rift – stattdessen ein Hinweis, die Karte steht rechts
-function renderArenaSelect(v) {
-  const note = '<div class="empty-state"><strong>Arena</strong>Picks, bans and the game plan are made for Summoner\'s Rift. Your Arena build is on the right; the Players tab works as usual.</div>';
-  paint($('pick-list'), note);
-  paint($('ban-list'), note);
-  paint($('plan'), note);
-  paint($('rune-panel'), arenaHtml(v.arena));
-}
+// ARAM: keine Live-Ansicht. Die ARAM-Seite des eigenen Champions öffnet sich und folgt jedem Tausch.
+api.onAramOpen((id) => {
+  if (ui.overlay) closeOverlays();
+  ui.champMode = 'aram';
+  openChampion(id, null, 'aram');
+});
+
+// Arena: keine Live-Ansicht. Sobald der eigene Champion eingelockt ist, öffnet sich seine Arena-Seite.
+api.onArenaLock((id) => {
+  if (ui.overlay) closeOverlays();
+  ui.champMode = 'arena';
+  openChampion(id, null, 'arena');
+});
+
+// Neue Version auf GitHub: Hinweis oben, pro Version einmal wegklickbar
+api.onUpdate(({ version, url }) => {
+  let dismissed = null;
+  try { dismissed = localStorage.getItem('updateDismissed'); } catch {}
+  const el = $('update-note');
+  if (!el || dismissed === version) return;
+  el.innerHTML = `<span>Rift Coach ${esc(version)} is available.</span><a href="${esc(url)}" target="_blank" rel="noopener">Download</a><button class="x press" aria-label="Dismiss">✕</button>`;
+  el.classList.remove('hidden');
+  el.querySelector('.x').addEventListener('click', () => {
+    el.classList.add('hidden');
+    try { localStorage.setItem('updateDismissed', version); } catch {}
+  });
+});
 
 // ---------- Seiten über der Basisansicht: Spielerprofil und Rückblick ----------
 // Kleiner Verlauf: Profil -> Spiel -> Profil eines Mitspielers … "Back" geht jeweils einen Schritt zurück.
@@ -2072,7 +2233,10 @@ api.onPlayer((v) => {
 
 // ----- Rückblick -----
 
+// Eindeutige ids je Grafik: Rückblick zeigt Team- und Lane-Kurve auf einer Seite
+let ggSeq = 0;
 function goldGraph(curve) {
+  const id = `gg${++ggSeq}`;
   const n = curve.length - 1;
   const max = Math.max(1000, ...curve.map((p) => Math.abs(p.v)));
   const x = (i) => (i / n) * 100;
@@ -2084,10 +2248,10 @@ function goldGraph(curve) {
       <div class="gg-y"><span>+${kfmt(max)}</span><span>0</span><span>−${kfmt(max)}</span></div>
       <div class="gg-plot">
         <svg viewBox="0 0 100 40" preserveAspectRatio="none">
-          <defs><clipPath id="gg-up"><rect x="0" y="0" width="100" height="20"/></clipPath><clipPath id="gg-down"><rect x="0" y="20" width="100" height="20"/></clipPath>
-          <clipPath id="gg-reveal"><rect class="gg-rev" x="0" y="0" width="100" height="40"/></clipPath></defs>
-          <g clip-path="url(#gg-reveal)">
-            <path d="${area}" class="gg-a up" clip-path="url(#gg-up)"/><path d="${area}" class="gg-a down" clip-path="url(#gg-down)"/>
+          <defs><clipPath id="${id}-up"><rect x="0" y="0" width="100" height="20"/></clipPath><clipPath id="${id}-down"><rect x="0" y="20" width="100" height="20"/></clipPath>
+          <clipPath id="${id}-reveal"><rect class="gg-rev" x="0" y="0" width="100" height="40"/></clipPath></defs>
+          <g clip-path="url(#${id}-reveal)">
+            <path d="${area}" class="gg-a up" clip-path="url(#${id}-up)"/><path d="${area}" class="gg-a down" clip-path="url(#${id}-down)"/>
             <path d="${line}" class="gg-l"/>
           </g>
           <line x1="0" x2="100" y1="20" y2="20" class="gg-zero"/>
@@ -2140,6 +2304,27 @@ function recapRow(p, i, maxDmg) {
     </div>`;
 }
 
+// Coach für dieses Spiel: Zeugnis gegen den eigenen Schnitt, Tode, Lane-Phase (nur Summoner's Rift mit Timeline)
+function gameCoachHtml(c) {
+  if (!c) return '';
+  // erst runden, dann das Vorzeichen wählen (kein −0)
+  const val = (x, v) => { if (v == null) return '–'; const r = x.signed ? Math.round(v) : v; return `${x.signed ? (r > 0 ? '+' : r < 0 ? '−' : '±') : ''}${x.signed ? int(Math.abs(r)) : num(v, Number.isInteger(v) ? 0 : 1)}${x.unit === '%' ? '%' : x.unit ? ` ${x.unit}` : ''}`; };
+  const list = (title, items, cls) => `<div class="gc-col ${cls}"><h3>${title}</h3>${items.length ? items.map((x) => `<div class="gc-pt"><b>${esc(x.label)}</b>${x.text ? `<span>${esc(x.text)}</span>` : ''}</div>`).join('') : '<div class="muted small">Nothing stood out.</div>'}</div>`;
+  const avgGames = c.scorecard.some((x) => x.avg != null) ? Math.max(0, ...c.scorecard.map((x) => x.avgGames || 0)) : 0;
+  const card = c.scorecard.length ? `<div class="gc-card"><div class="gc-row head"><span></span><span>This game</span><span>Your average</span></div>${c.scorecard.map((x) => `<div class="gc-row ${x.rating}"><span>${esc(x.label)}</span><b>${val(x, x.value)}</b><span class="muted">${val(x, x.avg)}</span></div>`).join('')}</div>` : '';
+  const lane = c.lane ? `<div class="gc-sec"><h3>Lane vs ${esc(c.lane.opp?.name || 'opponent')} <span class="muted small">gold difference, minute 0–${c.lane.curve[c.lane.curve.length - 1].t}</span></h3>
+      ${goldGraph(c.lane.curve.map((p) => ({ t: p.t, v: p.gold })))}
+      ${c.lane.swings.map((x) => `<div class="gc-swing ${x.tone}">${esc(x.text)}</div>`).join('')}</div>` : '';
+  const deaths = `<div class="gc-sec"><h3>Your deaths <span class="muted small">${c.deaths.length}</span></h3>${c.deaths.length ? c.deaths.map((d) => `<div class="gc-death">
+      <span class="gc-t">${esc(d.t)}</span>${d.killer ? `<img src="${esc(d.killer.icon)}" alt="" title="${esc(d.killer.name)}">` : '<span class="gc-noimg"></span>'}
+      <span class="gc-who">${d.killer ? esc(d.killer.name) : 'Not killed by a champion'}${d.enemies - (d.killer ? 1 : 0) > 0 ? ` <small>+${d.enemies - (d.killer ? 1 : 0)} more</small>` : ''}</span>
+      <span class="gc-flags">${d.flags.map((x) => `<span class="chip neg">${esc(x.text)}</span>`).join('')}</span></div>`).join('') : '<div class="muted small">You did not die this game.</div>'}</div>`;
+  return `<div class="panel gc"><div class="panel-head"><h2>Your game</h2><span class="muted small">${avgGames ? `compared with your ${avgGames} saved ranked games in this role` : 'your average appears after a few saved games'}</span></div>
+    <div class="gc-top">${list('Done well', c.good, 'pos')}${list('Work on', c.work, 'neg')}</div>
+    ${card}
+    <div class="gc-bottom">${lane}${deaths}</div></div>`;
+}
+
 function renderRecap(v) {
   if (v.state === 'loading') return paint($('rc'), '<div class="rc-hero"><h1>Game recap</h1><p class="muted">Loading match data from the client …</p></div><div class="skeleton"></div><div class="skeleton"></div>');
   if (v.state !== 'ok') return paint($('rc'), '<div class="empty-state"><strong>No recap available</strong>The client has no data for this game (yet). It usually appears within a minute after the game.</div>');
@@ -2159,6 +2344,7 @@ function renderRecap(v) {
       <div class="rc-hl">${v.highlights.map((h) => `<span class="chip ${h.tone}">${esc(h.text)}</span>`).join('')}${me?.vs ? `<span class="chip ${tone(me.vs.goldEnd)}">Your lane vs ${esc(me.vs.champ?.name || '?')}: ${me.vs.gold10 == null ? '' : `@10 ${me.vs.gold10 >= 0 ? '+' : '−'}${kfmt(Math.abs(me.vs.gold10))}g · `}end ${me.vs.goldEnd >= 0 ? '+' : '−'}${kfmt(Math.abs(me.vs.goldEnd))}g</span>` : ''}</div>
       <div class="rc-teams">${teamStat(ally)}${teamStat(enemy)}</div>
     </div>
+    ${gameCoachHtml(v.coach)}
     ${graph}
     ${team(ally)}
     ${team(enemy)}
@@ -2178,183 +2364,6 @@ api.onRecap((v) => {
   }
   renderRecap(v);
 });
-
-// ---------- Layout bearbeiten: Widgets verschieben und ausblenden ----------
-// Jedes Widget (.widget[data-widget]) liegt in einer Zone (.zone[data-zone]). Im Bearbeiten-Modus lässt es
-// sich am Griff in eine andere Position oder Zone derselben Ansicht ziehen. Die Anordnung wird in den
-// Einstellungen gespeichert und beim Start wiederhergestellt.
-
-const layout = {
-  editing: false,
-  defaults: null, // Ausgangsanordnung aus dem HTML (für "Reset")
-  hidden: new Set(),
-};
-
-function captureLayout() {
-  const zones = {};
-  for (const z of document.querySelectorAll('.zone[data-zone]')) {
-    zones[z.dataset.zone] = [...z.querySelectorAll(':scope > .widget[data-widget]')].map((w) => w.dataset.widget);
-  }
-  return zones;
-}
-
-// Spaltenbreiten an den Inhalt anpassen: leere Spalten verschwinden, breite Widgets bekommen Platz.
-function fitColumns() {
-  const visible = (zone) => [...zone.querySelectorAll(':scope > .widget')].filter((w) => !w.classList.contains('w-hidden') || layout.editing);
-  const sel = $('view-select');
-  const cols = ['sel-1', 'sel-2', 'sel-3'].map((id) => {
-    const z = sel.querySelector(`[data-zone="${id}"]`);
-    const ws = visible(z);
-    if (!ws.length) return layout.editing ? '140px' : '0px';
-    if (ws.some((w) => w.dataset.widget === 'main')) return 'minmax(0, 1fr)';
-    if (ws.some((w) => w.dataset.widget === 'runes')) return '356px';
-    return '236px';
-  });
-  if (!cols.includes('minmax(0, 1fr)')) cols[cols.findIndex((c) => c !== '0px')] = 'minmax(0, 1fr)';
-  sel.style.gridTemplateColumns = cols.join(' ');
-  const cpSide = document.querySelector('[data-zone="cp-3"]');
-  $('view-champ').style.gridTemplateColumns = visible(cpSide).length || layout.editing ? 'minmax(0, 1fr) 356px' : 'minmax(0, 1fr) 0px';
-  const c1 = visible(document.querySelector('[data-zone="cp-1"]')).length;
-  const c2 = visible(document.querySelector('[data-zone="cp-2"]')).length;
-  document.querySelector('.cp-grid').style.gridTemplateColumns = c1 && c2 || layout.editing ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)';
-}
-
-function applyLayout(saved) {
-  if (!layout.defaults) layout.defaults = captureLayout();
-  const zones = saved?.zones || layout.defaults;
-  const all = new Map([...document.querySelectorAll('.widget[data-widget]')].map((w) => [w.dataset.widget, w]));
-  const placed = new Set();
-  for (const [zoneId, ids] of Object.entries(zones)) {
-    const zone = document.querySelector(`.zone[data-zone="${zoneId}"]`);
-    if (!zone) continue;
-    for (const id of ids) {
-      const w = all.get(id);
-      // nur innerhalb derselben Ansicht verschieben
-      if (!w || placed.has(id) || w.closest('.view') !== zone.closest('.view')) continue;
-      zone.appendChild(w);
-      placed.add(id);
-    }
-  }
-  layout.hidden = new Set(saved?.hidden || []);
-  for (const [id, w] of all) w.classList.toggle('w-hidden', layout.hidden.has(id));
-  fitColumns();
-}
-
-function saveLayout() {
-  api.saveSettings({ layout: { zones: captureLayout(), hidden: [...layout.hidden] } });
-}
-
-function addHandles() {
-  for (const w of document.querySelectorAll('.widget[data-widget]')) {
-    if (w.querySelector(':scope > .w-handle')) continue;
-    const h = document.createElement('div');
-    h.className = 'w-handle';
-    h.innerHTML = `<span class="grip"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>${esc(w.dataset.name || w.dataset.widget)}</span><button class="w-hide">${w.classList.contains('w-hidden') ? 'Show' : 'Hide'}</button>`;
-    w.prepend(h);
-  }
-}
-
-function setEditing(on) {
-  layout.editing = on;
-  document.body.classList.toggle('editing', on);
-  $('btn-edit').classList.toggle('on', on);
-  if (on) addHandles();
-  else document.querySelectorAll('.w-handle').forEach((h) => h.remove());
-  fitColumns();
-  requestAnimationFrame(() => document.querySelectorAll('.seg').forEach((s) => syncThumb(s, false)));
-}
-
-$('btn-edit').addEventListener('click', () => setEditing(!layout.editing));
-$('edit-done').addEventListener('click', () => setEditing(false));
-$('edit-reset').addEventListener('click', () => {
-  applyLayout(null);
-  layout.hidden.clear();
-  document.querySelectorAll('.widget').forEach((w) => w.classList.remove('w-hidden'));
-  document.querySelectorAll('.w-hide').forEach((b) => { b.textContent = 'Hide'; });
-  saveLayout();
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && layout.editing) setEditing(false);
-});
-
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('.w-hide');
-  if (!b) return;
-  const w = b.closest('.widget');
-  const id = w.dataset.widget;
-  const hide = !layout.hidden.has(id);
-  if (hide) layout.hidden.add(id); else layout.hidden.delete(id);
-  w.classList.toggle('w-hidden', hide);
-  b.textContent = hide ? 'Show' : 'Hide';
-  fitColumns();
-  saveLayout();
-});
-
-// Ziehen: Widget folgt dem Zeiger, ein Platzhalter zeigt, wo es landet; andere Widgets gleiten zur Seite.
-function flipAround(nodes, mutate) {
-  const before = new Map(nodes.map((n) => [n, n.getBoundingClientRect()]));
-  mutate();
-  for (const [n, r] of before) {
-    const a = n.getBoundingClientRect();
-    const dx = r.left - a.left;
-    const dy = r.top - a.top;
-    if (Math.abs(dx) + Math.abs(dy) > 1) n.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-  }
-}
-
-document.addEventListener('pointerdown', (e) => {
-  const handle = e.target.closest('.w-handle');
-  if (!handle || e.target.closest('.w-hide') || !layout.editing) return;
-  e.preventDefault();
-  const w = handle.closest('.widget');
-  const view = w.closest('.view');
-  const rect = w.getBoundingClientRect();
-  const off = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  const ph = document.createElement('div');
-  ph.className = 'w-placeholder';
-  ph.style.height = `${rect.height}px`;
-  w.parentNode.insertBefore(ph, w);
-  Object.assign(w.style, { width: `${rect.width}px`, left: `${rect.left}px`, top: `${rect.top}px` });
-  w.classList.add('dragging');
-  document.body.classList.add('dragging-widget');
-  w.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025) rotate(-0.6deg)' }], { duration: 220, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' });
-
-  let lastZone = null;
-  const move = (ev) => {
-    w.style.left = `${ev.clientX - off.x}px`;
-    w.style.top = `${ev.clientY - off.y}px`;
-    const under = document.elementFromPoint(ev.clientX, ev.clientY);
-    const zone = under?.closest('.zone');
-    if (!zone || zone.closest('.view') !== view) return;
-    if (lastZone !== zone) { lastZone?.classList.remove('over'); zone.classList.add('over'); lastZone = zone; }
-    const siblings = [...zone.querySelectorAll(':scope > .widget:not(.dragging)')];
-    const next = siblings.find((s) => { const r = s.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }) || null;
-    if (ph.parentNode === zone && ph.nextElementSibling === next) return;
-    const others = [...view.querySelectorAll('.widget:not(.dragging)')];
-    flipAround(others, () => zone.insertBefore(ph, next));
-  };
-  const up = () => {
-    removeEventListener('pointermove', move);
-    removeEventListener('pointerup', up);
-    lastZone?.classList.remove('over');
-    document.body.classList.remove('dragging-widget');
-    const from = w.getBoundingClientRect();
-    ph.parentNode.insertBefore(w, ph);
-    ph.remove();
-    w.classList.remove('dragging');
-    w.getAnimations().forEach((a) => a.cancel());
-    Object.assign(w.style, { width: '', left: '', top: '' });
-    const to = w.getBoundingClientRect();
-    w.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(1.025)` }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
-    fitColumns();
-    requestAnimationFrame(() => document.querySelectorAll('.seg').forEach((s) => syncThumb(s, false)));
-    saveLayout();
-  };
-  addEventListener('pointermove', move);
-  addEventListener('pointerup', up);
-});
-
-api.getSettings().then((s) => applyLayout(s.layout));
 
 // ---------- Einstellungen ----------
 

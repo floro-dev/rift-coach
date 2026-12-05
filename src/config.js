@@ -7,16 +7,15 @@ const DEFAULTS = {
   leaguePath: 'C:\\Riot Games\\League of Legends', // Ordner mit der "lockfile"
   alwaysOnTop: true,
   role: 'auto', // 'auto' = Position aus der Champ Select, sonst top | jungle | middle | bottom | utility
-  tier: 'd2_plus',
-  region: 'all', // Region der Statistiken (lolalytics), 'all' = alle Server // Rang-Filter für alle Statistiken (siehe TIERS in lolalytics.js)
+  tier: 'd2_plus', // Rang-Filter für alle Statistiken (siehe TIERS in lolalytics.js)
+  region: 'all', // Region der Statistiken (lolalytics), 'all' = alle Server
   runeSource: 'stats', // Runen und Build: 'stats' (gewählter Rang) | 'otp' (One-Tricks) | 'pro' (Pro-Spieler)
-  useMastery: true,
-  useOpgg: false, // op.gg-Profilseite für Peak, echte Bilanz und weltweite Suche (Website-Auslesen, daher aus) // eigene Champion-Mastery als kleinen, begrenzten Bonus einrechnen
+  useMastery: true, // eigene Champion-Mastery als kleinen, begrenzten Bonus einrechnen
+  useOpgg: false, // op.gg-Profilseite für Peak, echte Bilanz und weltweite Suche (Website-Auslesen, daher aus)
   accent: '#ff5f8f', // Akzentfarbe der Oberfläche (Farbrad in den Einstellungen)
   pool: {}, // eigener Champion-Pool pro Rolle: { middle: [championId, …], … }
   useHistory: true, // eigene Bilanz auf dem Champion (letzte Spiele) als kleinen, begrenzten Teil der Bewertung
   weights: {}, // Faktor je Teil der Pick-Bewertung (counter, synergy, meta, balance, comfort, form), 1 = Standard
-  layout: null, // eigene Anordnung der Widgets: { zones: { zoneId: [widgetId, …] }, hidden: [widgetId, …] }
 };
 
 let file;

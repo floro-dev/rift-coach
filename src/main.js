@@ -17,14 +17,18 @@ const { TheoryService } = require('./theorycraft/service');
 const { deepView, deepMatch, matchNeeded, slotsFrom, normalizeSelection, neededItems, supported: deepSupported } = require('./theorycraft/deep');
 const { parseRunes } = require('./theorycraft/runes');
 const { abilityFacts } = require('./abilities');
-const { laneTips } = require('./lanetips');
 const { gankRatings } = require('./ganks');
-const { arenaView, ArenaService } = require('./arena');
+const { arenaView, arenaTierView, arenaLockedChampion, ArenaService } = require('./arena');
 const { RecapService, recapView } = require('./recap');
 const { LolPros, serverOf } = require('./lolpros');
 const { OpGG, allTimePeak, regionFromTag, REGION_LIST } = require('./opgg');
 const { advise, nicheFactor, weight, POSITIONS, POS_NAME, K } = require('./advisor');
 const { runeAdvice, proAdvice } = require('./runes');
+const { importRunes, importItemSet } = require('./clientimport');
+const { isNewer } = require('./update');
+const { patchMovers, GRADES } = require('./tierlist');
+const { isAram, aramTierView, aramBench } = require('./aram');
+const { gameCoach, SR_QUEUES } = require('./gamecoach');
 const { analyzeMatchup, matchupSummary } = require('./matchup');
 
 const MOCK = process.argv.includes('--mock') || process.env.COACH_MOCK === '1';
@@ -55,7 +59,6 @@ let coach = new CoachService({ lcu }); // ebenso
 let theory = null; // Deeper Item Thinking: Spieldaten aus CommunityDragon, wird in initData angelegt
 let arena = null; // Arena: Builds von op.gg, Namen von CommunityDragon (arena.js)
 recaps.onUpdate = () => sendRecap();
-const GRADES = ['', 'S+', 'S', 'S-', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-'];
 const END_PHASES = new Set(['PreEndOfGame', 'EndOfGame', 'WaitingForStats']);
 const PLAYERS_MS = 20 * 1000; // so lange steht der Spieler-Tab ab Beginn des Ladebildschirms vorne, danach der Spielplan
 
@@ -98,14 +101,33 @@ function createWindow() {
   });
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\/(lolpros\.gg|op\.gg|www\.twitch\.tv)\//.test(url)) shell.openExternal(url);
+    if (/^https:\/\/(lolpros\.gg|op\.gg|www\.twitch\.tv)\//.test(url) || /^https:\/\/github\.com\/floro-dev\/rift-coach\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   win.webContents.on('did-finish-load', () => {
     state.lastSent = {};
     if (state.status) send('status', state.status);
+    if (state.update) send('update-available', state.update);
   });
+}
+
+// Neue Version auf GitHub? Nur ein Hinweis, nichts wird heruntergeladen; Fehler bleiben still.
+async function checkForUpdate() {
+  try {
+    const res = await fetch('https://api.github.com/repos/floro-dev/rift-coach/releases/latest', {
+      headers: { 'User-Agent': 'RiftCoach', Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return;
+    const rel = await res.json();
+    if (!isNewer(rel?.tag_name, app.getVersion())) return;
+    const url = /^https:\/\/github\.com\/floro-dev\/rift-coach\//.test(rel.html_url || '') ? rel.html_url : 'https://github.com/floro-dev/rift-coach/releases/latest';
+    state.update = { version: String(rel.tag_name).replace(/^v/, ''), url };
+    send('update-available', state.update);
+  } catch {
+    // offline oder Rate-Limit: kein Hinweis
+  }
 }
 
 // ---------- Daten ----------
@@ -289,10 +311,6 @@ function gamePlanFor(result, D) {
     laneOverview.push({ pos: a.pos, posName: POS_NAME[a.pos], ally: a.champ, enemy: e.champ, isMe: a.isMe, loading: vs === undefined, wr: s?.wr ?? null, n: s?.n ?? 0, early: s?.early ?? null, overall: s?.overall ?? null, phases: s?.phases ?? null });
   }
 
-  // Lane-Tipps aus den Fähigkeiten beider Champions (nicht im Jungle: dort gibt es keine Lane-Phase)
-  const laneOn = Boolean(me && opp && pos && pos !== 'jungle');
-  const dMe = laneOn ? championDetail(cacheDir, state.static.version, me, scheduleRerender) : null;
-  const dOpp = laneOn ? championDetail(cacheDir, state.static.version, opp.champ, scheduleRerender) : null;
   // Jungle: Gank-Bewertung pro Lane aus den Fähigkeiten aller Beteiligten (ganks.js)
   let ganks = null;
   if (me && pos === 'jungle') {
@@ -317,20 +335,9 @@ function gamePlanFor(result, D) {
     }
   }
   const analysis = me && opp && pos
-    ? analyzeMatchup({ me, opp: opp.champ, pos, vs: D.vs(me.id, pos, opp.id, opp.pos), meTrait: trait(me.id), oppTrait: trait(opp.id), laneOverview, laneTips: Boolean(dMe && dOpp), ganks: ganks?.state === 'ok' })
+    ? analyzeMatchup({ me, opp: opp.champ, pos, vs: D.vs(me.id, pos, opp.id, opp.pos), meTrait: trait(me.id), oppTrait: trait(opp.id), laneOverview, ganks: ganks?.state === 'ok' })
     : { state: me ? 'no-opponent' : 'none', me };
   if (ganks) analysis.ganks = ganks;
-  if (laneOn) {
-    if (dMe === undefined || dOpp === undefined) analysis.lane = { state: 'loading' };
-    else if (dMe && dOpp) {
-      try {
-        const t = laneTips({ me: abilityFacts(dMe, me), opp: abilityFacts(dOpp, opp.champ), early: analysis.early || 'even', pos });
-        analysis.lane = { state: 'ok', ...t };
-      } catch (err) {
-        console.error('Lane-Tipps:', err);
-      }
-    }
-  }
   return { analysis, laneOverview };
 }
 
@@ -421,7 +428,7 @@ function selectView(session, { inGame = false } = {}) {
     champs: state.static.champs,
     data: D,
     trait,
-    role: config.get().role === 'all' ? 'auto' : config.get().role,
+    role: POSITIONS.includes(config.get().role) ? config.get().role : 'auto', // 'all' und 'arena' sind nur Tierlisten
     pickable: state.pickable,
     mastery: config.get().useMastery ? state.mastery : null,
     laneOpponentId: state.laneOpponent?.key === sessionKey(session) ? state.laneOpponent.id : null,
@@ -434,13 +441,12 @@ function selectView(session, { inGame = false } = {}) {
   attachPickTiming(result, D);
   const plan = gamePlanFor(result, D);
   const warnings = [];
-  if (state.mapId && state.mapId !== 11 && !state.arena) warnings.push('This mode is not played on Summoner\'s Rift. The statistics come from Ranked Solo/Duo.');
+  if (state.mapId && state.mapId !== 11) warnings.push('This mode is not played on Summoner\'s Rift. The statistics come from Ranked Solo/Duo.');
   if (config.get().runeSource === 'pro' && pros.lastError) warnings.push(`Pro builds unavailable. (${pros.lastError.message})`);
   let playerInfo = null;
   try { playerInfo = playersFor(session, inGame); } catch (err) { console.error('Spieler-Analyse:', err); }
   const skills = skillsFor(result, D);
-  const arenaCard = state.arena ? arenaFor(result.myChampion, (result.allies || []).filter((a) => a.champ && !a.isMe).map((a) => a.champ.id)) : null;
-  const view = { ...result, mode: state.arena ? 'arena' : 'rift', arena: arenaCard, runes, plan, skills, deepMatch: deepMatchFor(result, D, runes, skills), players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
+  const view = { ...result, mode: 'rift', runes, plan, skills, deepMatch: deepMatchFor(result, D, runes, skills), players: playerInfo, role: config.get().role, tier: lola.tier, runeSource: config.get().runeSource, inGame, data: dataStatus(dp, warnings) };
   if (inGame) {
     // Im Spiel: der Plan aus der Champ Select. Aus dem Spiel selbst wird nur gelesen, ob der Ladebildschirm vorbei ist.
     view.phase = 'IN_GAME';
@@ -529,7 +535,13 @@ function champPageView() {
   const cv = state.champView;
   const champ = cv && state.static.champs[cv.id];
   if (!champ) return null;
-  if (cv.mode === 'arena') return { mode: 'arena', champ, lanes: [], arena: arenaFor(champ), data: dataStatus(resolvePatch()) };
+  if (cv.mode === 'arena') {
+    const card = arenaFor(champ);
+    // Fähigkeiten-Icons wie auf der Summoner's-Rift-Seite (Data Dragon); fehlen sie noch, steht dort der Buchstabe
+    if (card?.state === 'ok') card.abilities = championDetail(cacheDir, state.static.version, champ, scheduleRerender)?.spells || null;
+    return { mode: 'arena', champ, lanes: [], arena: card, data: dataStatus(resolvePatch()) };
+  }
+  if (cv.mode === 'aram') return aramChampView(champ);
   lola.resetTracker();
   const dp = resolvePatch();
   const D = accessor(dp.patch);
@@ -549,8 +561,26 @@ function champPageView() {
   return { ...view, inPool: Boolean(poolOf()[pos]?.includes(champ.id)), poolFull: (poolOf()[pos] || []).length >= MAX_POOL, tier: lola.tier, runeSource: config.get().runeSource, data: dataStatus(dp) };
 }
 
+// Champion-Seite im ARAM-Tab: Statistik, Build und Runen aus ARAM, dazu der Bank-Helfer während der Champ Select
+function aramChampView(champ) {
+  lola.resetTracker();
+  const dp = aramPatch();
+  const build = unwrap(lola.aramBuild(dp.patch, champ.id));
+  const detail = championDetail(cacheDir, state.static.version, champ, scheduleRerender);
+  const r = runeAdvice({ champ, posName: 'ARAM', build, vs: null, opponent: null, runes: state.static.runes, items: state.static.items, spells: state.static.spells });
+  const runes = { ...r, source: 'stats', aram: true };
+  const view = championView({ champ, pos: null, lanes: [], build, detail: detail || null, runes, items: state.static.items, champs: state.static.champs, tier: 'all', runeData: state.static.runes, spells: state.static.spells });
+  if (view.spells) view.spells = view.spells.map((x) => ({ ...x, spells: x.ids.map((id) => state.static.spells[id]).filter(Boolean) }));
+  view.posName = 'ARAM';
+  view.counters = null;
+  view.deep = null;
+  // Tipps zu First Blood und erstem Turm sind für Summoner's Rift geschrieben (Jungler, Seitenwellen, Vergleichswerte)
+  if (view.dataTips) view.dataTips = view.dataTips.filter((t) => !['Snowball', 'Objectives'].includes(t.cat));
+  const bench = state.aramSession ? aramBench(state.aramSession, aramData(dp, false).list, state.static.champs) : null;
+  return { ...view, mode: 'aram', bench, data: aramDataStatus(dp) };
+}
+
 // Eigene Bilanz pro Champion aus den letzten Spielen auf Summoner's Rift (ohne Remakes)
-const SR_QUEUES = new Set([420, 440, 400, 430, 490, 700]);
 function myForm() {
   const games = state.me?.puuid ? players.get(state.me.puuid)?.games : null;
   if (!games) return null;
@@ -693,10 +723,68 @@ function sendChamp() {
   if (v) send('champ', v);
 }
 
+function isArena(flow) {
+  const q = flow?.gameData?.queue;
+  const mapId = flow?.map?.id ?? q?.mapId ?? null;
+  return [1700, 1710].includes(q?.id) || mapId === 30 || q?.gameMode === 'CHERRY';
+}
+
+// Arena-Tierliste (op.gg, alle Regionen; Rang- und Regionfilter gelten hier nicht)
+function arenaIdleView(dp) {
+  const raw = arena ? arena.list() : null;
+  const t = raw ? arenaTierView(raw, state.static.champs) : null;
+  const poolAll = new Set(Object.values(poolOf()).flat());
+  const rows = (t?.rows || []).map((r) => ({ ...r, inPool: poolAll.has(r.champ.id) }));
+  return {
+    mode: 'arena', role: 'arena', all: true, position: null, positionName: 'Arena',
+    metaState: raw === undefined ? 'loading' : rows.length ? 'ok' : 'no-data',
+    patch: t?.patch || null, rows, tier: lola.tier, lastGame: lastGameSummary(), data: dataStatus(dp),
+  };
+}
+
+// Patch für ARAM: wie resolvePatch, aber nach den ARAM-Spielzahlen (nicht nach Ranked im gewählten Rang)
+function aramPatch() {
+  const { patch, prevPatch } = state.static;
+  const cur = lola.aramList(patch);
+  if (cur === undefined) return { patch, pending: true };
+  if (!prevPatch) return { patch };
+  const prev = lola.aramList(prevPatch);
+  if (!cur.data) return { patch: prevPatch, fallback: true };
+  if (prev?.data?.analysed && cur.data.analysed < prev.data.analysed * MIN_PATCH_SHARE) return { patch: prevPatch, fallback: true };
+  return { patch };
+}
+
+// ARAM-Statistik (lolalytics, Queue 450, alle Ränge, gewählte Region); withPrev nur für die Tierliste (Trend)
+function aramData(dp, withPrev = true) {
+  const prev = withPrev && state.static.prevPatch && state.static.prevPatch !== dp.patch ? state.static.prevPatch : null;
+  return { list: unwrap(lola.aramList(dp.patch)), prev: prev ? unwrap(lola.aramList(prev)) : null };
+}
+const aramDataStatus = (dp) => {
+  const warn = dp.fallback ? [`Patch ${state.static.patch} is new: not enough ARAM games yet. Showing data from patch ${dp.patch}.`] : [];
+  const d = dataStatus({ ...dp, fallback: false }, warn);
+  return { ...d, tier: `All ranks${lola.region !== 'all' ? `, ${regionLabel(lola.region)}` : ''}` };
+};
+
+// ARAM-Tierliste: Note, Winrate, Pickrate, Spiele, Trend (kein Bann in ARAM)
+function aramIdleView() {
+  lola.resetTracker();
+  const dp = aramPatch();
+  const { list, prev } = aramData(dp);
+  const t = list ? aramTierView(list, prev, state.static.champs, new Set(Object.values(poolOf()).flat())) : null;
+  const rows = t?.rows || [];
+  return {
+    mode: 'aram', role: 'aram', all: true, position: null, positionName: 'ARAM',
+    metaState: list === undefined ? 'loading' : rows.length ? 'ok' : 'no-data',
+    avgWr: t?.avgWr ?? null, rows, movers: patchMovers(rows), tier: lola.tier, lastGame: lastGameSummary(), data: aramDataStatus(dp),
+  };
+}
+
 // Startseite: stärkste Champions der gewählten Rolle im aktuellen Patch.
 function idleView() {
   lola.resetTracker();
   const dp = resolvePatch();
+  if (config.get().role === 'arena') return arenaIdleView(dp);
+  if (config.get().role === 'aram') return aramIdleView();
   const D = accessor(dp.patch);
   const role = config.get().role;
   const all = role === 'all';
@@ -739,6 +827,7 @@ function idleView() {
     avgWr: avg,
     analysed: ok.length ? ok[0][1].analysed : null,
     rows,
+    movers: patchMovers(rows),
     tier: lola.tier,
     lastGame: lastGameSummary(),
     data: dataStatus(dp),
@@ -881,11 +970,22 @@ async function lookupPlayer(query) {
 
 // ---------- Rückblick ----------
 
+let gcCache = { key: null, value: null }; // letztes Zeugnis "Your game"
 function recapPageView() {
   const id = state.recapOpen;
   if (!id) return null;
-  const v = recapView(recaps.get(id), { mePuuid: state.me?.puuid, champs: state.static.champs, items: state.static.items, spells: state.static.spells });
-  return { ...v, gameId: id };
+  const entry = recaps.get(id);
+  const v = recapView(entry, { mePuuid: state.me?.puuid, champs: state.static.champs, items: state.static.items, spells: state.static.spells });
+  // Coach für genau dieses Spiel (nur Summoner's Rift mit Timeline); Vergleich mit den gespeicherten eigenen Spielen
+  let mine = null;
+  // nur neu rechnen, wenn sich Spiel, Timeline, Konto oder gespeicherte Spiele ändern
+  const gcKey = entry?.game && entry.timeline ? `${id}:${entry.timeline.frames?.length}:${state.me?.puuid}:${Object.keys(coach.store || {}).length}:${state.static.champs ? 1 : 0}` : null;
+  if (gcKey && gcKey === gcCache.key) mine = gcCache.value;
+  else if (gcKey) {
+    try { mine = gameCoach(entry.game, entry.timeline, { mePuuid: state.me?.puuid, champs: state.static.champs, history: Object.values(coach.store || {}) }); } catch (e) { console.warn('gameCoach', e?.message); } // Fehler im Zeugnis darf den Rückblick nicht leeren
+    gcCache = { key: gcKey, value: mine };
+  }
+  return { ...v, gameId: id, coach: mine };
 }
 // Kurzfassung des letzten eigenen Spiels für die Startseite (auch wenn der Rückblick geschlossen wurde)
 function lastGameSummary() {
@@ -912,51 +1012,6 @@ function sendRecap() {
     }
   } catch (err) { console.error('Rückblick:', err); }
 }
-
-// ---------- Runen und Zauber importieren (nur auf Klick) ----------
-
-async function importRunes({ champName, page, spells }) {
-  if (!lcu.creds) return { ok: false, message: 'League client not connected.' };
-  const out = [];
-  if (page?.perkIds?.length === 9) {
-    const pages = (await lcu.get('/lol-perks/v1/pages').catch(() => null)) || [];
-    const editable = pages.filter((p) => p.isDeletable);
-    // eigene alte Seite ersetzen, sonst bei vollem Inventar die aktuelle bearbeitbare Seite
-    let replace = editable.find((p) => String(p.name || '').startsWith('Rift Coach'));
-    if (!replace) {
-      const inv = await lcu.get('/lol-perks/v1/inventory').catch(() => null);
-      const owned = inv?.ownedPageCount ?? null;
-      if (owned != null && editable.length >= owned) replace = editable.find((p) => p.current) || editable[0];
-    }
-    if (replace) await lcu.request('DELETE', `/lol-perks/v1/pages/${replace.id}`);
-    await lcu.request('POST', '/lol-perks/v1/pages', {
-      name: `Rift Coach · ${champName || 'Runes'}`.slice(0, 25),
-      primaryStyleId: page.primaryStyleId,
-      subStyleId: page.subStyleId,
-      selectedPerkIds: page.perkIds,
-      current: true,
-    });
-    out.push(replace && !String(replace.name || '').startsWith('Rift Coach') ? `Runes imported (replaced page "${replace.name}")` : 'Runes imported');
-  }
-  if (spells?.length === 2) {
-    const session = await lcu.get('/lol-champ-select/v1/session').catch(() => null);
-    const me = session?.myTeam?.find((m) => m.cellId === session.localPlayerCellId);
-    if (!me) out.push('spells can only be set in champ select');
-    else {
-      // Zauber, die schon belegt sind, bleiben auf ihrer Taste (z. B. Flash auf F)
-      const want = spells.map(Number);
-      let s1 = want.includes(me.spell1Id) ? me.spell1Id : null;
-      let s2 = want.includes(me.spell2Id) ? me.spell2Id : null;
-      const rest = want.filter((id) => id !== s1 && id !== s2);
-      if (s1 == null) s1 = rest.shift();
-      if (s2 == null) s2 = rest.shift();
-      await lcu.request('PATCH', '/lol-champ-select/v1/session/my-selection', { spell1Id: s1, spell2Id: s2 });
-      out.push('spells set');
-    }
-  }
-  return { ok: true, message: out.join(' · ') || 'Nothing to import' };
-}
-
 
 // ---------- Schleife ----------
 
@@ -991,11 +1046,46 @@ async function tick() {
         ]);
         state.pickable = Array.isArray(ids) && ids.length ? new Set(ids) : null;
         state.mapId = flow?.map?.id ?? flow?.gameData?.queue?.mapId ?? null;
-        const q = flow?.gameData?.queue;
-        state.arena = [1700, 1710].includes(q?.id) || state.mapId === 30 || q?.gameMode === 'CHERRY'; // Arena: eigene Builds statt Summoner's Rift
+        state.arena = isArena(flow); // Arena: eigene Builds statt Summoner's Rift
+        state.aram = isAram(flow); // ARAM: Champion-Seite mit Bank-Helfer statt Live-Ansicht
+        state.aramOpen = null;
+        // Minimiert? Wiederherstellen ohne Fokus zu stehlen und in der Taskleiste blinken
+        if (win && !win.isDestroyed() && win.isMinimized()) {
+          win.showInactive();
+          win.flashFrame(true);
+          if (!win.listenerCount('focus')) win.once('focus', () => win.flashFrame(false)); // nicht bei jedem Requeue neu anhängen
+        }
       }
       const session = await lcu.get('/lol-champ-select/v1/session');
-      if (session) {
+      if (session && state.arena) {
+        // Arena: keine Live-Ansicht. Startseite bleibt; beim Einlocken öffnet sich die Arena-Seite des Champions (einmal pro Lock).
+        setStatus('Champ Select', 'live');
+        state.view = 'idle';
+        send('idle', arenaIdleView(resolvePatch())); // Arena-Tierliste, egal welche Rolle eingestellt ist
+        const id = arenaLockedChampion(session);
+        const key = id ? `${session.gameId || ''}:${id}` : null;
+        if (key && key !== state.arenaLock) {
+          state.arenaLock = key;
+          state.champView = { id, pos: null, mode: 'arena' };
+          delete state.lastSent.champ;
+          if (win && !win.isDestroyed()) win.webContents.send('arena-lock', id);
+          sendChamp();
+        }
+      } else if (session && state.aram) {
+        // ARAM: keine Live-Ansicht. Die ARAM-Seite des eigenen Champions öffnet sich und folgt jedem Tausch.
+        setStatus('Champ Select', 'live');
+        state.view = 'idle';
+        state.aramSession = session;
+        send('idle', aramIdleView());
+        const bench = aramBench(session, null, state.static.champs);
+        const key = bench ? `${session.gameId || ''}:${bench.mine}` : null;
+        if (key && key !== state.aramOpen) {
+          state.aramOpen = key;
+          state.champView = { id: bench.mine, pos: null, mode: 'aram' };
+          delete state.lastSent.champ;
+          if (win && !win.isDestroyed()) win.webContents.send('aram-open', bench.mine);
+        }
+      } else if (session) {
         setStatus('Champ Select', 'live');
         state.view = 'select';
         send('select', selectView(session));
@@ -1005,6 +1095,9 @@ async function tick() {
         const flow = await lcu.get('/lol-gameflow/v1/session').catch(() => null);
         state.inGameSession = recallSession(flow?.gameData?.gameId || null);
         state.inGameFlow = flow?.gameData || null;
+        if (flow) state.arena = isArena(flow); // auch wenn die App erst im Spiel startet
+        if (flow) state.aram = isAram(flow);
+        state.aramSession = null; // Bank-Helfer nur in der Champ Select
         // eigener Rang vor dem Spiel (für LP +/- im Match-Verlauf)
         const qid = flow?.gameData?.queue?.id;
         if (flow?.gameData?.gameId && (qid === 420 || qid === 440)) {
@@ -1021,12 +1114,12 @@ async function tick() {
         if (t != null && t > 0) state.gameLoaded = true;
       }
       setStatus(state.gameLoaded ? 'In game' : 'Loading screen', 'live');
-      if (state.inGameSession) {
+      if (state.inGameSession && !state.arena && !state.aram) { // Arena und ARAM: im Spiel keine Live-Ansicht
         state.view = 'game';
         send('select', selectView(state.inGameSession, { inGame: true }));
       } else {
         state.view = 'idle';
-        send('idle', idleView());
+        send('idle', state.aram ? aramIdleView() : idleView()); // ARAM: weiter die ARAM-Tierliste
       }
     } else {
       // Spiel vorbei: Rückblick öffnen (einmal pro Spiel)
@@ -1038,7 +1131,7 @@ async function tick() {
           gid = eog?.gameId || null;
           if (gid) state.inGameFlow = { gameId: gid };
         }
-        if (gid && state.recapShownFor !== gid) {
+        if (gid && state.recapShownFor !== gid && !state.arena) { // Arena: kein Rückblick (nur Tierliste und Champion-Seite)
           state.recapShownFor = gid;
           state.recapOpen = gid;
           state.lastGame = { gameId: gid };
@@ -1058,6 +1151,7 @@ async function tick() {
       state.view = 'idle';
       send('idle', idleView());
     }
+    if (phase !== 'ChampSelect') state.aramSession = null; // Bank-Helfer nur in der Champ Select (auch nach einem Dodge)
     state.lastPhase = phase;
     sendChamp();
     if (state.recapOpen) sendRecap();
@@ -1096,7 +1190,7 @@ ipcMain.handle('get-champions', () => (state.static
   ? Object.values(state.static.champs).map((c) => ({ id: c.id, name: c.name, icon: c.icon })).sort((a, b) => a.name.localeCompare(b.name, 'en'))
   : []));
 ipcMain.handle('open-champion', (_e, id, pos, mode) => {
-  state.champView = { id: Number(id), pos: POSITIONS.includes(pos) ? pos : null, mode: mode === 'arena' ? 'arena' : 'rift' };
+  state.champView = { id: Number(id), pos: POSITIONS.includes(pos) ? pos : null, mode: ['arena', 'aram'].includes(mode) ? mode : 'rift' };
   delete state.lastSent.champ;
   sendChamp();
 });
@@ -1162,7 +1256,16 @@ ipcMain.handle('open-recap', (_e, gameId) => {
 ipcMain.handle('close-recap', () => { state.recapOpen = null; });
 ipcMain.handle('import-runes', async (_e, payload) => {
   try {
-    return await importRunes(payload || {});
+    return await importRunes(lcu, payload || {});
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+});
+ipcMain.handle('import-items', async (_e, payload) => {
+  try {
+    const { me, ...res } = await importItemSet(lcu, payload || {});
+    if (me?.puuid) state.me = me;
+    return res;
   } catch (err) {
     return { ok: false, message: err.message };
   }
@@ -1203,7 +1306,7 @@ function scheduleRerender() {
 }
 
 ipcMain.handle('set-role', (_e, role) => {
-  const r = config.set({ role: POSITIONS.includes(role) || role === 'all' ? role : 'auto' }).role;
+  const r = config.set({ role: POSITIONS.includes(role) || role === 'all' || role === 'arena' || role === 'aram' ? role : 'auto' }).role;
   rerender();
   return r;
 });
@@ -1226,6 +1329,7 @@ app.whenReady().then(() => {
   createWindow();
   tick();
   setInterval(checkPatch, PATCH_CHECK_MS);
+  if (!MOCK) setTimeout(checkForUpdate, 10000);
 
   // Entwickler-Hilfe: COACH_CAPTURE=<ordner> speichert nach einigen Sekunden einen Screenshot.
   if (process.env.COACH_CAPTURE) {

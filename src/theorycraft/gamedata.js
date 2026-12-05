@@ -7,9 +7,9 @@
 // Beide Dateien werden auf das Nötige verkleinert und pro Patch auf der Festplatte gemerkt.
 const fs = require('fs');
 const path = require('path');
+const { timedFetch, getJson } = require('../net');
 
 const CDRAGON = 'https://raw.communitydragon.org';
-const UA = { headers: { 'User-Agent': 'RiftCoach (personal champ select tool)' } };
 const SLOTS = ['Q', 'W', 'E', 'R'];
 
 // Patch "16.23.1" -> CommunityDragon-Ordner "16.23"; "latest" als Rückfall
@@ -123,15 +123,9 @@ function normalizeItems(bin, ids) {
   return out;
 }
 
-async function getJson(url, fetchImpl) {
-  const res = await fetchImpl(url, UA);
-  if (!res.ok) throw new Error(`HTTP ${res.status} (${url.replace(CDRAGON, 'communitydragon')})`);
-  return res.json();
-}
-
 // Zwischenspeicher: ein Ordner pro Patch, kleine JSON-Dateien
 class GameData {
-  constructor({ cacheDir, fetchImpl = fetch }) {
+  constructor({ cacheDir, fetchImpl = timedFetch }) {
     this.dir = path.join(cacheDir, 'theorycraft');
     this.fetch = fetchImpl;
     this.mem = new Map();

@@ -1,0 +1,158 @@
+{
+ "data": [
+  {
+   "id": 14,
+   "is_rotation": false,
+   "is_rip": false,
+   "average_stats": {
+    "win": 54378,
+    "play": 91793,
+    "total_place": 286488,
+    "first_place": 21980,
+    "pick_rate": 0.167836,
+    "ban_rate": 0.102044,
+    "kills": 798127,
+    "assists": 1205743,
+    "deaths": 583646,
+    "tier": 0,
+    "rank": 1,
+    "tier_data": {
+     "tier": 0,
+     "rank": 1,
+     "rank_prev": 1,
+     "rank_prev_patch": 6
+    }
+   }
+  },
+  {
+   "id": 875,
+   "is_rotation": false,
+   "is_rip": false,
+   "average_stats": {
+    "win": 60684,
+    "play": 112395,
+    "total_place": 374013,
+    "first_place": 23838,
+    "pick_rate": 0.205505,
+    "ban_rate": 0.329636,
+    "kills": 859703,
+    "assists": 1145199,
+    "deaths": 764986,
+    "tier": 0,
+    "rank": 3,
+    "tier_data": {
+     "tier": 0,
+     "rank": 3,
+     "rank_prev": 3,
+     "rank_prev_patch": 1
+    }
+   }
+  },
+  {
+   "id": 50,
+   "is_rotation": false,
+   "is_rip": false,
+   "average_stats": {
+    "win": 53589,
+    "play": 95198,
+    "total_place": 311432,
+    "first_place": 16392,
+    "pick_rate": 0.174061,
+    "ban_rate": 0.254056,
+    "kills": 707003,
+    "assists": 1230881,
+    "deaths": 605191,
+    "tier": 0,
+    "rank": 2,
+    "tier_data": {
+     "tier": 0,
+     "rank": 2,
+     "rank_prev": 2,
+     "rank_prev_patch": 2
+    }
+   }
+  },
+  {
+   "id": 350,
+   "is_rotation": false,
+   "is_rip": false,
+   "average_stats": {
+    "win": 26142,
+    "play": 50245,
+    "total_place": 172394,
+    "first_place": 10352,
+    "pick_rate": 0.0918687,
+    "ban_rate": 0.437181,
+    "kills": 139071,
+    "assists": 918803,
+    "deaths": 275398,
+    "tier": 1,
+    "rank": 5,
+    "tier_data": {
+     "tier": 1,
+     "rank": 5,
+     "rank_prev": 5,
+     "rank_prev_patch": 4
+    }
+   }
+  },
+  {
+   "id": 76,
+   "is_rotation": true,
+   "is_rip": false,
+   "average_stats": {
+    "win": 20864,
+    "play": 46979,
+    "total_place": 174374,
+    "first_place": 5639,
+    "pick_rate": 0.0858971,
+    "ban_rate": 0.00746542,
+    "kills": 359807,
+    "assists": 427727,
+    "deaths": 327841,
+    "tier": 5,
+    "rank": 166,
+    "tier_data": {
+     "tier": 5,
+     "rank": 166,
+     "rank_prev": 166,
+     "rank_prev_patch": 153
+    }
+   }
+  },
+  {
+   "id": 150,
+   "is_rotation": false,
+   "is_rip": false,
+   "average_stats": {
+    "win": 21553,
+    "play": 41650,
+    "total_place": 142779,
+    "first_place": 6975,
+    "pick_rate": 0.0761535,
+    "ban_rate": 0.00793532,
+    "kills": 295371,
+    "assists": 427130,
+    "deaths": 291022,
+    "tier": 3,
+    "rank": 105,
+    "tier_data": {
+     "tier": 3,
+     "rank": 105,
+     "rank_prev": 107,
+     "rank_prev_patch": 168
+    }
+   }
+  },
+  {
+   "id": 60086,
+   "is_rotation": false,
+   "is_rip": true,
+   "average_stats": null
+  }
+ ],
+ "meta": {
+  "version": "16.23",
+  "cached_at": "2026-12-02 02:36:40"
+ }
+}
